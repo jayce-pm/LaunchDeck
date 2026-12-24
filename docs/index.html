@@ -411,28 +411,37 @@
     }
 
     /* =========================================================================
-       Paged Grid Viewport (Pure rAF Spring-Driven — Zero CSS Transition Hitch!)
+       Paged Grid Viewport (Native 120Hz macOS Compositor CSS Scroll Snap!)
        ========================================================================= */
     .grid-viewport {
       position: relative;
       flex: 1;
       overflow: hidden;
-      touch-action: none;
     }
 
     .pages-track {
       display: flex;
+      width: 100%;
       height: 100%;
-      will-change: transform;
-      backface-visibility: hidden;
-      -webkit-backface-visibility: hidden;
-      transform: translate3d(0, 0, 0);
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-snap-type: x mandatory;
+      overscroll-behavior-x: contain;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .pages-track::-webkit-scrollbar {
+      display: none;
     }
 
     .grid-page {
       flex: 0 0 100%;
       width: 100%;
       height: 100%;
+      scroll-snap-align: start;
+      scroll-snap-stop: always;
       padding: 14px 26px;
       display: grid;
       align-content: space-between;
@@ -1512,84 +1521,34 @@
     }
 
     // =========================================================================
-    // TRUE 120fps Critically-Damped Spring Physics Engine (Zero End Stutter!)
+    // Native 120Hz Compositor Scroll-Snap Paging (Zero JS Wheel Hitch!)
     // =========================================================================
-    const pageSpring = {
-      x: 0,
-      v: 0,
-      targetX: 0,
-      tracking: false,
-      rafId: null,
-      lastTs: 0
-    };
+    let scrollSyncRaf = null;
+    pagesTrack.addEventListener("scroll", () => {
+      if (scrollSyncRaf !== null) return;
+      scrollSyncRaf = requestAnimationFrame(() => {
+        scrollSyncRaf = null;
+        const w = pagesTrack.clientWidth || 1;
+        const idx = Math.max(0, Math.min(state.pages.length - 1, Math.round(pagesTrack.scrollLeft / w)));
+        if (idx !== state.currentPage) {
+          state.currentPage = idx;
+          renderPageDots();
+          if (dragState && dragState.started) {
+            updateEdgeIndicators();
+          }
+        }
+      });
+    }, { passive: true });
 
-    function applySpringTransform() {
-      pagesTrack.style.transform = `translate3d(${pageSpring.x.toFixed(2)}px, 0, 0)`;
-    }
-
-    function stepSpring(ts) {
-      if (pageSpring.tracking) {
-        pageSpring.rafId = null;
-        return;
-      }
-      if (!pageSpring.lastTs) pageSpring.lastTs = ts;
-      const dt = Math.min((ts - pageSpring.lastTs) / 1000, 0.032);
-      pageSpring.lastTs = ts;
-
-      // Critically-damped Apple SpringBoard constants (zeta ~ 0.93)
-      const stiffness = 260;
-      const damping = 30;
-      const force = (pageSpring.targetX - pageSpring.x) * stiffness;
-      const accel = force - pageSpring.v * damping;
-
-      pageSpring.v += accel * dt;
-      pageSpring.x += pageSpring.v * dt;
-
-      if (Math.abs(pageSpring.targetX - pageSpring.x) < 0.2 && Math.abs(pageSpring.v) < 3.5) {
-        pageSpring.x = pageSpring.targetX;
-        pageSpring.v = 0;
-        applySpringTransform();
-        pageSpring.rafId = null;
-        pageSpring.lastTs = 0;
-        return;
-      }
-
-      applySpringTransform();
-      pageSpring.rafId = requestAnimationFrame(stepSpring);
-    }
-
-    function ensureSpringRunning() {
-      if (pageSpring.rafId === null) {
-        pageSpring.lastTs = 0;
-        pageSpring.rafId = requestAnimationFrame(stepSpring);
-      }
-    }
-
-    function goToPage(index, preserveVelocity = false, instant = false) {
+    function goToPage(index, _unused = false, instant = false) {
       const clamped = Math.max(0, Math.min(index, state.pages.length - 1));
       state.currentPage = clamped;
-      const w = gridViewport.clientWidth || 980;
-      pageSpring.targetX = -clamped * w;
-      pageSpring.tracking = false;
-
-      if (instant) {
-        pageSpring.x = pageSpring.targetX;
-        pageSpring.v = 0;
-        if (pageSpring.rafId !== null) {
-          cancelAnimationFrame(pageSpring.rafId);
-          pageSpring.rafId = null;
-        }
-        applySpringTransform();
-      } else {
-        if (!preserveVelocity) {
-          // Subtle initial impulse if starting from rest
-          pageSpring.v *= 0.3;
-        } else {
-          pageSpring.v = Math.max(-2000, Math.min(2000, pageSpring.v));
-        }
-        ensureSpringRunning();
-      }
       renderPageDots();
+      const targetLeft = clamped * (pagesTrack.clientWidth || gridViewport.clientWidth || 980);
+      pagesTrack.scrollTo({
+        left: targetLeft,
+        behavior: instant ? "instant" : "smooth"
+      });
     }
 
     // =========================================================================
@@ -2290,97 +2249,8 @@
     gridViewport.addEventListener("pointerup", finishDrag);
     gridViewport.addEventListener("pointercancel", finishDrag);
 
-    // =========================================================================
-    // Ultra-Silky Trackpad Two-Finger Swipe (Velocity Preserved into rAF Spring!)
-    // =========================================================================
-    let wheelCommitted = false;
-    let wheelIdleTimer = null;
-    let lastWheelAbsX = 0;
-    let lastWheelTime = 0;
-
-    gridViewport.addEventListener("wheel", (e) => {
-      if (state.settingsOpen || state.searchText.trim().length > 0 || state.pages.length <= 1) return;
-      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.1) return;
-      e.preventDefault();
-
-      const now = performance.now();
-      const dt = Math.max(0.004, Math.min(0.1, (now - lastWheelTime) / 1000));
-      const absX = Math.abs(e.deltaX);
-
-      // While dragging an icon, allow clean discrete horizontal flip
-      if (dragState && dragState.started) {
-        if (!wheelCommitted && absX > 5) {
-          performEdgeFlip(e.deltaX > 0 ? 1 : -1);
-          wheelCommitted = true;
-        }
-        clearTimeout(wheelIdleTimer);
-        wheelIdleTimer = setTimeout(() => { wheelCommitted = false; }, 220);
-        lastWheelTime = now;
-        return;
-      }
-
-      // Absorb trailing macOS inertial momentum ticks after a committed page flip
-      if (wheelCommitted) {
-        const gapMs = now - lastWheelTime;
-        const freshSwipeSpike = absX > lastWheelAbsX * 2.4 && absX > 14;
-        if (gapMs > 160 || freshSwipeSpike) {
-          wheelCommitted = false;
-        } else {
-          lastWheelAbsX = absX;
-          lastWheelTime = now;
-          clearTimeout(wheelIdleTimer);
-          wheelIdleTimer = setTimeout(() => { wheelCommitted = false; }, 150);
-          return;
-        }
-      }
-
-      lastWheelAbsX = absX;
-      lastWheelTime = now;
-
-      const w = gridViewport.clientWidth || 980;
-      const restX = -state.currentPage * w;
-
-      pageSpring.tracking = true;
-      if (pageSpring.rafId !== null) {
-        cancelAnimationFrame(pageSpring.rafId);
-        pageSpring.rafId = null;
-      }
-
-      let dx = -e.deltaX * 1.15;
-      const nextX = pageSpring.x + dx;
-      const pullingBeforeStart = state.currentPage === 0 && nextX > 0;
-      const pullingPastEnd = state.currentPage >= state.pages.length - 1 && nextX < -(state.pages.length - 1) * w;
-      if (pullingBeforeStart || pullingPastEnd) {
-        dx *= 0.22;
-      }
-
-      pageSpring.x += dx;
-      // Exponentially smooth live velocity so the spring inherits exact finger momentum!
-      const instVel = dx / dt;
-      pageSpring.v = pageSpring.v * 0.62 + instVel * 0.38;
-      applySpringTransform();
-
-      const displacement = pageSpring.x - restX;
-      const fastFlick = Math.abs(pageSpring.v) > 620 && Math.abs(displacement) > 28;
-      const crossedDist = Math.abs(displacement) >= Math.min(115, w * 0.13);
-
-      if ((fastFlick || crossedDist) && !pullingBeforeStart && !pullingPastEnd) {
-        const dir = displacement < 0 ? 1 : -1;
-        wheelCommitted = true;
-        goToPage(state.currentPage + dir, true); // Inherit live velocity -> ZERO end stutter!
-        clearTimeout(wheelIdleTimer);
-        wheelIdleTimer = setTimeout(() => { wheelCommitted = false; }, 170);
-        return;
-      }
-
-      // Gentle nudge without committing -> smoothly spring back on finger lift
-      clearTimeout(wheelIdleTimer);
-      wheelIdleTimer = setTimeout(() => {
-        if (!wheelCommitted) {
-          goToPage(state.currentPage, true);
-        }
-      }, 90);
-    }, { passive: false });
+    // Native CSS scroll-snap handles trackpad two-finger horizontal swipes directly
+    // on the browser's 120Hz GPU compositor thread with genuine macOS rubber-band physics!
 
     // =========================================================================
     // Authentic macOS Dock + Cosine Proximity Magnification

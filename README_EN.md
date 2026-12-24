@@ -6,8 +6,9 @@
 
 *Bring back custom drag-and-drop app layouts, independent pages, one-click app hiding, and four-finger trackpad pinch in a clean floating panel.*
 
-[简体中文](./README.md) · **English**
+[简体中文](./README.md) · **English** · **[🌐 Try Interactive Live Demo](https://jayce-pm.github.io/LaunchDeck/)**
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Try%20in%20Browser-007AFF?style=flat)](https://jayce-pm.github.io/LaunchDeck/)
 [![Release](https://img.shields.io/github/v/release/jayce-pm/LaunchDeck?label=Release&color=007AFF)](https://github.com/jayce-pm/LaunchDeck/releases)
 [![Downloads](https://img.shields.io/github/downloads/jayce-pm/LaunchDeck/total?label=Downloads&color=34C759)](https://github.com/jayce-pm/LaunchDeck/releases)
 [![macOS](https://img.shields.io/badge/macOS-14.0%2B%20%7C%20Tahoe%2026%2B-000000?logo=apple&logoColor=white)](https://github.com/jayce-pm/LaunchDeck)

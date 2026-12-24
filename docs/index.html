@@ -1,0 +1,2524 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LaunchDeck — 新版 macOS 启动台替代品在线交互体验 | Native macOS Launchpad Replacement</title>
+  <meta name="description" content="在线交互体验 LaunchDeck：专为习惯旧版 macOS 启动台（Launchpad）的用户打造的原生居中浮窗应用台。支持 120fps 拖拽排序、独立分页留空、5 列网格一键隐藏无用 App、拼音搜索与四指捏合唤起。" />
+  <meta name="keywords" content="LaunchDeck, macOS 启动台替代, macOS Tahoe Launchpad replacement, macOS 26 Launchpad, 隐藏 macOS 应用, macOS 应用台自定义排序, SwiftUI AppKit" />
+  <link rel="canonical" href="https://jayce-pm.github.io/LaunchDeck/" />
+
+  <!-- Open Graph / Social Share -->
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://jayce-pm.github.io/LaunchDeck/" />
+  <meta property="og:title" content="LaunchDeck — 新版 macOS 启动台替代品 · 在线交互体验" />
+  <meta property="og:description" content="怀念旧版 macOS 启动台？立刻在浏览器中体验 120fps 拖拽排布、隔页留空、一键隐藏无用 App 与四指捏合唤起。" />
+  <meta property="og:image" content="https://jayce-pm.github.io/LaunchDeck/images/social-preview.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="LaunchDeck — Native macOS Launchpad Replacement (Interactive Demo)" />
+  <meta name="twitter:description" content="Try LaunchDeck right in your browser: custom drag-and-drop pages, independent empty trailing slots, 5-column app visibility grid, and 4-finger pinch." />
+  <meta name="twitter:image" content="https://jayce-pm.github.io/LaunchDeck/images/social-preview.png" />
+
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "LaunchDeck",
+    "operatingSystem": "macOS 14.0+, macOS Tahoe (26+)",
+    "applicationCategory": "UtilitiesApplication",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+    "url": "https://jayce-pm.github.io/LaunchDeck/",
+    "downloadUrl": "https://github.com/jayce-pm/LaunchDeck/releases/latest",
+    "description": "A lightweight, native SwiftUI + AppKit floating Launchpad replacement for macOS with custom drag-and-drop pages, one-click app hiding, and four-finger trackpad pinch."
+  }
+  </script>
+
+  <style>
+    :root {
+      --accent: #007aff;
+      --accent-soft: rgba(0, 122, 255, 0.14);
+      --text-primary: rgba(18, 22, 32, 0.92);
+      --text-secondary: rgba(60, 66, 82, 0.68);
+      --glass-bg: rgba(246, 246, 250, 0.78);
+      --glass-border: rgba(255, 255, 255, 0.65);
+      --sheet-bg: rgba(248, 248, 252, 0.92);
+      --tile-hover: rgba(18, 22, 32, 0.075);
+      --control-bg: rgba(18, 22, 32, 0.065);
+      --control-hover: rgba(18, 22, 32, 0.11);
+      --divider: rgba(18, 22, 32, 0.09);
+      --radius-window: 26px;
+      --radius-tile: 16px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Helvetica Neue", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+      background: #dce6fa;
+    }
+
+    /* macOS Pastel Wallpaper */
+    .desktop {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 18% 22%, rgba(120, 174, 255, 0.52) 0%, transparent 48%),
+        radial-gradient(circle at 82% 20%, rgba(182, 146, 255, 0.45) 0%, transparent 50%),
+        radial-gradient(circle at 76% 84%, rgba(255, 166, 198, 0.48) 0%, transparent 52%),
+        radial-gradient(circle at 20% 82%, rgba(132, 218, 232, 0.42) 0%, transparent 48%),
+        linear-gradient(135deg, #d7e5ff 0%, #e7ddf7 48%, #f7e1ea 100%);
+    }
+
+    /* macOS Top Menu Bar */
+    .menubar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 30px;
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.48);
+      backdrop-filter: blur(24px) saturate(160%);
+      -webkit-backdrop-filter: blur(24px) saturate(160%);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.45);
+      font-size: 12.5px;
+      font-weight: 500;
+      z-index: 50;
+    }
+
+    .menubar-left, .menubar-right {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .apple-mark {
+      font-size: 14px;
+      line-height: 1;
+      opacity: 0.9;
+    }
+
+    .menubar-title {
+      font-weight: 700;
+    }
+
+    .menubar-item {
+      color: rgba(20, 24, 34, 0.78);
+      cursor: default;
+    }
+
+    .menubar-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 600;
+      text-decoration: none;
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.55);
+      border: 1px solid rgba(18, 22, 32, 0.08);
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+
+    .menubar-pill:hover {
+      background: rgba(255, 255, 255, 0.88);
+    }
+
+    .menubar-pill.primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+    }
+
+    .menubar-pill.primary:hover {
+      background: #0066d6;
+    }
+
+    /* Interactive Demo Guide Bar (top floating chips) */
+    .guide-bar {
+      position: fixed;
+      top: 42px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.56);
+      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      box-shadow: 0 8px 24px rgba(15, 24, 48, 0.08);
+      z-index: 45;
+      max-width: calc(100vw - 24px);
+      overflow-x: auto;
+    }
+
+    .guide-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      padding: 0 6px;
+      white-space: nowrap;
+    }
+
+    .guide-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: none;
+      outline: none;
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      color: var(--text-primary);
+      background: rgba(255, 255, 255, 0.65);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.16s ease;
+    }
+
+    .guide-chip:hover {
+      background: #fff;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+      transform: translateY(-0.5px);
+    }
+
+    .guide-chip.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* Desktop Hint when LaunchDeck is closed */
+    .desktop-empty-hint {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+      z-index: 5;
+    }
+
+    .desktop-empty-hint.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .desktop-empty-card {
+      text-align: center;
+      padding: 26px 34px;
+      border-radius: 22px;
+      background: rgba(255, 255, 255, 0.62);
+      backdrop-filter: blur(26px);
+      -webkit-backdrop-filter: blur(26px);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      box-shadow: 0 20px 50px rgba(20, 32, 68, 0.12);
+    }
+
+    .desktop-empty-card h2 {
+      margin: 0 0 8px;
+      font-size: 18px;
+      font-weight: 650;
+    }
+
+    .desktop-empty-card p {
+      margin: 0 0 18px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .reopen-btn {
+      border: none;
+      padding: 9px 18px;
+      border-radius: 10px;
+      background: var(--accent);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0, 122, 255, 0.32);
+      transition: transform 0.14s ease, background 0.15s ease;
+    }
+
+    .reopen-btn:hover {
+      background: #0066d6;
+      transform: translateY(-1px);
+    }
+
+    /* LaunchDeck Floating Panel */
+    .panel-stage {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 82px 20px 88px;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    .deck-panel {
+      position: relative;
+      width: min(960px, calc(100vw - 32px));
+      height: min(610px, calc(100vh - 178px));
+      min-height: 460px;
+      border-radius: var(--radius-window);
+      background: var(--glass-bg);
+      backdrop-filter: blur(44px) saturate(185%);
+      -webkit-backdrop-filter: blur(44px) saturate(185%);
+      border: 1px solid var(--glass-border);
+      box-shadow:
+        0 32px 80px rgba(15, 23, 46, 0.22),
+        0 4px 16px rgba(15, 23, 46, 0.08),
+        inset 0 1px 0 rgba(255, 255, 255, 0.75);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      pointer-events: auto;
+      transform-origin: center center;
+      transition: opacity 0.2s cubic-bezier(0.22, 1, 0.36, 1), transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .deck-panel.hidden {
+      opacity: 0;
+      transform: scale(0.93);
+      pointer-events: none;
+    }
+
+    /* Panel Header */
+    .deck-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 24px 12px;
+      gap: 14px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 150px;
+    }
+
+    .brand-icon {
+      width: 16px;
+      height: 16px;
+      color: var(--accent);
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2px;
+    }
+
+    .brand-icon span {
+      background: currentColor;
+      border-radius: 1.5px;
+    }
+
+    .brand-name {
+      font-size: 14px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
+    .search-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: min(300px, 44vw);
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 8px;
+      background: var(--control-bg);
+      transition: background 0.15s ease;
+    }
+
+    .search-box:focus-within {
+      background: rgba(18, 22, 32, 0.095);
+    }
+
+    .search-box svg {
+      width: 14px;
+      height: 14px;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .search-box input {
+      border: none;
+      outline: none;
+      background: transparent;
+      width: 100%;
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--text-primary);
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .search-box input::placeholder {
+      color: var(--text-secondary);
+    }
+
+    .search-clear {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      padding: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .search-clear.visible {
+      display: inline-flex;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      min-width: 150px;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      width: 30px;
+      height: 28px;
+      border: none;
+      border-radius: 8px;
+      background: rgba(18, 22, 32, 0.05);
+      color: rgba(60, 66, 82, 0.78);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+
+    .icon-btn:hover {
+      background: rgba(18, 22, 32, 0.10);
+      color: var(--text-primary);
+    }
+
+    .icon-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .deck-divider {
+      height: 1px;
+      margin: 0 20px;
+      background: var(--divider);
+      flex-shrink: 0;
+    }
+
+    /* Paged Grid Viewport */
+    .grid-viewport {
+      position: relative;
+      flex: 1;
+      overflow: hidden;
+      touch-action: pan-y;
+    }
+
+    .pages-track {
+      display: flex;
+      height: 100%;
+      will-change: transform;
+      transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .pages-track.swiping {
+      transition: none;
+    }
+
+    .grid-page {
+      flex: 0 0 100%;
+      width: 100%;
+      height: 100%;
+      padding: 14px 26px;
+      display: grid;
+      align-content: space-between;
+      column-gap: 10px;
+      row-gap: 10px;
+    }
+
+    .search-grid-wrap {
+      position: absolute;
+      inset: 0;
+      padding: 14px 26px;
+      overflow-y: auto;
+      display: none;
+    }
+
+    .search-grid-wrap.visible {
+      display: block;
+    }
+
+    .search-grid {
+      display: grid;
+      column-gap: 10px;
+      row-gap: 14px;
+    }
+
+    .empty-state {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      color: var(--text-secondary);
+      font-size: 13.5px;
+    }
+
+    /* App Tile */
+    .app-tile {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 6px 12px;
+      border-radius: var(--radius-tile);
+      cursor: pointer;
+      transition: background 0.14s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .app-tile:hover {
+      background: var(--tile-hover);
+    }
+
+    .app-tile:hover .app-icon-wrap {
+      transform: scale(1.07);
+    }
+
+    .app-tile.highlighted {
+      background: var(--accent-soft);
+      box-shadow: inset 0 0 0 1.5px rgba(0, 122, 255, 0.55);
+    }
+
+    .app-tile.drag-placeholder {
+      background: rgba(18, 22, 32, 0.03);
+      border: 1.5px dashed rgba(18, 22, 32, 0.16);
+    }
+
+    .app-tile.drag-placeholder > * {
+      opacity: 0;
+    }
+
+    .app-icon-wrap {
+      width: 64px;
+      height: 64px;
+      border-radius: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 5px 14px rgba(0, 0, 0, 0.16), 0 1px 2px rgba(0, 0, 0, 0.1);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .app-icon-wrap svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .app-name {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-primary);
+      text-align: center;
+      line-height: 1.25;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      padding: 0 4px;
+    }
+
+    /* Floating Dragged Tile */
+    .floating-drag-tile {
+      position: fixed;
+      pointer-events: none;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 8px 6px 12px;
+      border-radius: var(--radius-tile);
+      background: rgba(255, 255, 255, 0.35);
+      transform: translate(-50%, -50%) scale(1.12);
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .floating-drag-tile .app-icon-wrap {
+      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.28);
+    }
+
+    .floating-drag-tile.settling {
+      transition: left 0.18s cubic-bezier(0.22, 1, 0.36, 1), top 0.18s cubic-bezier(0.22, 1, 0.36, 1), transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
+      transform: translate(-50%, -50%) scale(1);
+      background: transparent;
+    }
+
+    /* Vertically-Feathered Edge Fade Indicators during drag */
+    .edge-fade {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 60px;
+      display: flex;
+      align-items: center;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.18s ease, width 0.18s ease;
+      z-index: 30;
+    }
+
+    .edge-fade.visible {
+      opacity: 1;
+    }
+
+    .edge-fade.left {
+      left: 0;
+      justify-content: flex-start;
+      padding-left: 8px;
+    }
+
+    .edge-fade.right {
+      right: 0;
+      justify-content: flex-end;
+      padding-right: 8px;
+    }
+
+    .edge-fade::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 22%, black 78%, transparent 100%);
+      mask-image: linear-gradient(to bottom, transparent 0%, black 22%, black 78%, transparent 100%);
+      transition: background 0.18s ease;
+    }
+
+    .edge-fade.left::before {
+      background: linear-gradient(to right, rgba(18, 22, 32, 0.08) 0%, rgba(18, 22, 32, 0.025) 55%, transparent 100%);
+    }
+
+    .edge-fade.right::before {
+      background: linear-gradient(to left, rgba(18, 22, 32, 0.08) 0%, rgba(18, 22, 32, 0.025) 55%, transparent 100%);
+    }
+
+    .edge-fade.active {
+      width: 76px;
+    }
+
+    .edge-fade.left.active::before {
+      background: linear-gradient(to right, rgba(0, 122, 255, 0.24) 0%, rgba(0, 122, 255, 0.08) 55%, transparent 100%);
+    }
+
+    .edge-fade.right.active::before {
+      background: linear-gradient(to left, rgba(0, 122, 255, 0.24) 0%, rgba(0, 122, 255, 0.08) 55%, transparent 100%);
+    }
+
+    .edge-fade-label {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      font-size: 10.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      transition: color 0.16s ease, transform 0.16s ease;
+    }
+
+    .edge-fade.active .edge-fade-label {
+      color: var(--accent);
+      transform: scale(1.06);
+    }
+
+    /* Footer Page Dots */
+    .deck-footer {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .page-dots {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .page-dot {
+      height: 7px;
+      width: 7px;
+      border-radius: 999px;
+      border: none;
+      padding: 0;
+      background: rgba(18, 22, 32, 0.22);
+      cursor: pointer;
+      transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease;
+    }
+
+    .page-dot.active {
+      width: 20px;
+      background: rgba(18, 22, 32, 0.78);
+    }
+
+    /* Settings Sheet Modal inside Panel */
+    .settings-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+      z-index: 60;
+    }
+
+    .settings-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .settings-sheet {
+      width: min(620px, calc(100% - 36px));
+      height: min(490px, calc(100% - 36px));
+      border-radius: 20px;
+      background: var(--sheet-bg);
+      backdrop-filter: blur(36px) saturate(180%);
+      -webkit-backdrop-filter: blur(36px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transform: scale(0.95);
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .settings-backdrop.open .settings-sheet {
+      transform: scale(1);
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 13px 20px;
+      border-bottom: 1px solid var(--divider);
+      flex-shrink: 0;
+    }
+
+    .segmented {
+      display: inline-flex;
+      padding: 2px;
+      border-radius: 8px;
+      background: rgba(18, 22, 32, 0.08);
+      flex-shrink: 0;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      padding: 5px 14px;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .seg-btn.active {
+      background: #fff;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+      font-weight: 600;
+    }
+
+    .sheet-search {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      height: 27px;
+      padding: 0 10px;
+      border-radius: 7px;
+      background: rgba(18, 22, 32, 0.065);
+    }
+
+    .sheet-search input {
+      border: none;
+      outline: none;
+      background: transparent;
+      width: 100%;
+      font-family: inherit;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .sheet-close {
+      width: 24px;
+      height: 24px;
+      border: none;
+      border-radius: 999px;
+      background: rgba(18, 22, 32, 0.08);
+      color: var(--text-secondary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .sheet-close:hover {
+      background: rgba(18, 22, 32, 0.14);
+      color: var(--text-primary);
+    }
+
+    .sheet-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 20px;
+    }
+
+    /* 5-column App Visibility Grid */
+    .vis-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .vis-tile {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 88px;
+      padding: 10px 6px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      background: rgba(18, 22, 32, 0.035);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .vis-tile:hover {
+      transform: scale(1.03);
+      background: rgba(18, 22, 32, 0.075);
+    }
+
+    .vis-tile.visible {
+      background: rgba(0, 122, 255, 0.06);
+      border-color: rgba(0, 122, 255, 0.28);
+    }
+
+    .vis-tile.visible:hover {
+      background: rgba(0, 122, 255, 0.11);
+    }
+
+    .vis-tile .app-icon-wrap {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.14);
+    }
+
+    .vis-tile:not(.visible) .app-icon-wrap {
+      filter: saturate(0.18);
+      opacity: 0.45;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.06);
+    }
+
+    .vis-tile .vis-name {
+      font-size: 11px;
+      font-weight: 500;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text-primary);
+    }
+
+    .vis-tile:not(.visible) .vis-name {
+      color: var(--text-secondary);
+      opacity: 0.78;
+    }
+
+    .vis-badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      border: 1.5px solid rgba(60, 66, 82, 0.35);
+      color: transparent;
+      transition: all 0.15s ease;
+    }
+
+    .vis-tile.visible .vis-badge {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    /* Preferences Cards */
+    .pref-section {
+      margin-bottom: 14px;
+    }
+
+    .pref-section-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      margin: 0 0 7px 2px;
+    }
+
+    .pref-card {
+      border-radius: 12px;
+      background: rgba(18, 22, 32, 0.045);
+      padding: 4px 14px;
+    }
+
+    .pref-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 0;
+      font-size: 12.5px;
+      border-bottom: 1px solid rgba(18, 22, 32, 0.06);
+    }
+
+    .pref-row:last-child {
+      border-bottom: none;
+    }
+
+    .mac-switch {
+      position: relative;
+      width: 34px;
+      height: 19px;
+      border-radius: 999px;
+      background: rgba(18, 22, 32, 0.18);
+      border: none;
+      cursor: pointer;
+      transition: background 0.18s ease;
+      padding: 0;
+    }
+
+    .mac-switch::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 15px;
+      height: 15px;
+      border-radius: 999px;
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .mac-switch.on {
+      background: var(--accent);
+    }
+
+    .mac-switch.on::after {
+      transform: translateX(15px);
+    }
+
+    .pref-select {
+      font-family: inherit;
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 7px;
+      border: 1px solid rgba(18, 22, 32, 0.12);
+      background: rgba(255, 255, 255, 0.85);
+      color: var(--text-primary);
+      outline: none;
+    }
+
+    .sheet-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 20px;
+      border-top: 1px solid var(--divider);
+      font-size: 11.5px;
+      color: var(--text-secondary);
+      flex-shrink: 0;
+    }
+
+    .sheet-footer-btns {
+      display: flex;
+      gap: 8px;
+    }
+
+    .small-btn {
+      border: 1px solid rgba(18, 22, 32, 0.10);
+      background: rgba(255, 255, 255, 0.72);
+      color: var(--text-primary);
+      border-radius: 7px;
+      padding: 4px 10px;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.14s ease;
+    }
+
+    .small-btn:hover {
+      background: #fff;
+    }
+
+    /* Context Menu */
+    .context-menu {
+      position: fixed;
+      min-width: 168px;
+      padding: 5px;
+      border-radius: 10px;
+      background: rgba(248, 248, 252, 0.94);
+      backdrop-filter: blur(28px);
+      -webkit-backdrop-filter: blur(28px);
+      border: 1px solid rgba(18, 22, 32, 0.12);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+      z-index: 300;
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .context-menu.open {
+      display: flex;
+    }
+
+    .ctx-item {
+      border: none;
+      background: transparent;
+      text-align: left;
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 12.5px;
+      color: var(--text-primary);
+      cursor: pointer;
+    }
+
+    .ctx-item:hover {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .ctx-sep {
+      height: 1px;
+      background: var(--divider);
+      margin: 3px 6px;
+    }
+
+    /* Bottom macOS Dock */
+    .dock {
+      position: fixed;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      height: 60px;
+      padding: 6px 12px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.42);
+      backdrop-filter: blur(28px) saturate(180%);
+      -webkit-backdrop-filter: blur(28px) saturate(180%);
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      box-shadow: 0 14px 36px rgba(15, 23, 46, 0.16);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 40;
+    }
+
+    .dock-item {
+      position: relative;
+      width: 46px;
+      height: 46px;
+      border-radius: 12px;
+      border: none;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .dock-item:hover {
+      transform: translateY(-6px) scale(1.14);
+    }
+
+    .dock-item.active-dot::after {
+      content: "";
+      position: absolute;
+      bottom: -5px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 4px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(18, 22, 32, 0.65);
+    }
+
+    .dock-sep {
+      width: 1px;
+      height: 34px;
+      background: rgba(18, 22, 32, 0.14);
+      margin: 0 2px;
+    }
+
+    /* Pinch Simulation Ripple Overlay */
+    .pinch-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 250;
+      opacity: 0;
+    }
+
+    .pinch-overlay.animating {
+      animation: pinchFade 0.55s ease forwards;
+    }
+
+    .pinch-ring {
+      width: 180px;
+      height: 180px;
+      border-radius: 999px;
+      border: 2.5px solid rgba(0, 122, 255, 0.55);
+      background: rgba(0, 122, 255, 0.08);
+      position: relative;
+    }
+
+    .pinch-overlay.animating .pinch-ring {
+      animation: pinchShrink 0.52s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    @keyframes pinchShrink {
+      0% { transform: scale(1.45); opacity: 0.2; }
+      45% { opacity: 1; }
+      100% { transform: scale(0.45); opacity: 0; }
+    }
+
+    @keyframes pinchFade {
+      0% { opacity: 0; }
+      20% { opacity: 1; }
+      100% { opacity: 0; }
+    }
+
+    /* Toast Notification */
+    .toast {
+      position: fixed;
+      top: 90px;
+      right: 20px;
+      padding: 10px 15px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 12px 30px rgba(15, 23, 46, 0.16);
+      font-size: 12.5px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      opacity: 0;
+      transform: translateY(-10px);
+      pointer-events: none;
+      transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 350;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 760px) {
+      .brand, .header-actions { min-width: auto; }
+      .brand-name { display: none; }
+      .vis-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .guide-label { display: none; }
+      .menubar-item { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="desktop" id="desktop">
+    <!-- macOS Menu Bar -->
+    <header class="menubar">
+      <div class="menubar-left">
+        <span class="apple-mark"></span>
+        <span class="menubar-title">LaunchDeck</span>
+        <span class="menubar-item" data-i18n="menuDemo">在线交互模拟</span>
+      </div>
+      <div class="menubar-right">
+        <button class="menubar-pill" id="langToggleBtn" title="Switch Language">EN / 中文</button>
+        <a class="menubar-pill" href="https://github.com/jayce-pm/LaunchDeck" target="_blank" rel="noopener">GitHub</a>
+        <a class="menubar-pill primary" href="https://github.com/jayce-pm/LaunchDeck/releases/latest" target="_blank" rel="noopener" data-i18n="downloadBtn">下载 macOS 版 (.zip)</a>
+        <span id="clockText" style="font-variant-numeric: tabular-nums;">12:00</span>
+      </div>
+    </header>
+
+    <!-- Quick Interactive Guide Chips -->
+    <div class="guide-bar">
+      <span class="guide-label" data-i18n="tryPrompt">试试看：</span>
+      <button class="guide-chip" id="chipPinch" data-i18n="chipPinch">🤏 模拟四指捏合</button>
+      <button class="guide-chip" id="chipDrag" data-i18n="chipDrag">✋ 拖拽排序 / 边缘跨页</button>
+      <button class="guide-chip" id="chipHide" data-i18n="chipHide">👁 5 列网格隐藏 App</button>
+      <button class="guide-chip" id="chipSearch" data-i18n="chipSearch">🔍 拼音搜 “wx”</button>
+      <button class="guide-chip" id="chipDensity" data-i18n="chipDensity">📐 切换网格密度</button>
+    </div>
+
+    <!-- Shown when LaunchDeck is dismissed -->
+    <div class="desktop-empty-hint" id="desktopEmptyHint">
+      <div class="desktop-empty-card">
+        <h2 data-i18n="closedTitle">LaunchDeck 已收起</h2>
+        <p data-i18n="closedDesc">点击下方程序坞图标、点击上方「模拟四指捏合」，或按 ⌥ Space 随时秒开。</p>
+        <button class="reopen-btn" id="reopenBtn" data-i18n="reopenBtn">捏合打开 LaunchDeck</button>
+      </div>
+    </div>
+
+    <!-- Main Floating LaunchDeck Window -->
+    <main class="panel-stage" id="panelStage">
+      <section class="deck-panel" id="deckPanel" aria-label="LaunchDeck Simulator">
+        <div class="deck-header">
+          <div class="brand">
+            <div class="brand-icon" aria-hidden="true">
+              <span></span><span></span><span></span>
+              <span></span><span></span><span></span>
+              <span></span><span></span><span></span>
+            </div>
+            <span class="brand-name">LaunchDeck</span>
+          </div>
+
+          <div class="search-box">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="16.65" y1="16.65" x2="21" y2="21"></line>
+            </svg>
+            <input id="searchInput" type="text" placeholder="搜索应用" autocomplete="off" />
+            <button class="search-clear" id="searchClearBtn" aria-label="Clear search">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.3 12.89-1.41 1.41L12 13.41l-2.89 2.89-1.41-1.41L10.59 12 7.7 9.11 9.11 7.7 12 10.59l2.89-2.89 1.41 1.41L13.41 12l2.89 2.89z"/>
+              </svg>
+            </button>
+          </div>
+
+          <div class="header-actions">
+            <button class="icon-btn" id="settingsBtn" title="应用显示与偏好设置" aria-label="Settings">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3"></circle>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="deck-divider"></div>
+
+        <!-- Main Grid Area -->
+        <div class="grid-viewport" id="gridViewport">
+          <div class="pages-track" id="pagesTrack"></div>
+          <div class="search-grid-wrap" id="searchGridWrap">
+            <div class="search-grid" id="searchGrid"></div>
+          </div>
+
+          <!-- Feathered Edge Paging Indicators (drag only) -->
+          <div class="edge-fade left" id="edgeLeft">
+            <div class="edge-fade-label">
+              <span>‹</span>
+              <span data-i18n="prevPage">上一页</span>
+            </div>
+          </div>
+          <div class="edge-fade right" id="edgeRight">
+            <div class="edge-fade-label">
+              <span id="edgeRightIcon">›</span>
+              <span id="edgeRightText" data-i18n="nextPage">下一页</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Page Dots -->
+        <div class="deck-footer">
+          <div class="page-dots" id="pageDots"></div>
+        </div>
+
+        <!-- Inline Settings Sheet -->
+        <div class="settings-backdrop" id="settingsBackdrop">
+          <div class="settings-sheet" id="settingsSheet">
+            <div class="sheet-header">
+              <div class="segmented">
+                <button class="seg-btn active" id="tabAppsBtn" data-i18n="tabApps">应用显示</button>
+                <button class="seg-btn" id="tabPrefsBtn" data-i18n="tabPrefs">偏好设置</button>
+              </div>
+              <div class="sheet-search" id="sheetSearchBox">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                  <circle cx="11" cy="11" r="7"></circle>
+                  <line x1="16.65" y1="16.65" x2="21" y2="21"></line>
+                </svg>
+                <input id="sheetSearchInput" type="text" placeholder="搜索应用" autocomplete="off" />
+              </div>
+              <div id="sheetHeaderSpacer" style="flex:1; display:none;"></div>
+              <button class="sheet-close" id="sheetCloseBtn" aria-label="Close">✕</button>
+            </div>
+
+            <div class="sheet-body" id="sheetBody"></div>
+
+            <div class="sheet-footer" id="sheetFooter"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Right-click Context Menu -->
+    <div class="context-menu" id="contextMenu"></div>
+
+    <!-- Bottom macOS Dock -->
+    <nav class="dock" id="macDock" aria-label="Simulated macOS Dock"></nav>
+
+    <!-- Pinch Gesture Visual Feedback -->
+    <div class="pinch-overlay" id="pinchOverlay">
+      <div class="pinch-ring"></div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // Internationalization (ZH / EN)
+    // =========================================================================
+    const I18N = {
+      zh: {
+        menuDemo: "在线交互模拟",
+        downloadBtn: "下载 macOS 版 (.zip)",
+        tryPrompt: "试试看：",
+        chipPinch: "🤏 模拟四指捏合",
+        chipDrag: "✋ 拖拽排序 / 边缘跨页",
+        chipHide: "👁 5 列网格隐藏 App",
+        chipSearch: "🔍 拼音搜 “wx”",
+        chipDensity: "📐 切换网格密度",
+        closedTitle: "LaunchDeck 已收起",
+        closedDesc: "点击下方程序坞图标、点击上方「模拟四指捏合」，或按 ⌥ Space 随时秒开。",
+        reopenBtn: "捏合打开 LaunchDeck",
+        searchPlaceholder: "搜索应用",
+        prevPage: "上一页",
+        nextPage: "下一页",
+        newPage: "新建页",
+        tabApps: "应用显示",
+        tabPrefs: "偏好设置",
+        noMatch: "没有找到匹配的应用",
+        hideUtilities: "隐藏系统实用工具",
+        showAll: "全部显示",
+        resetLayout: "恢复默认布局",
+        shownHiddenFmt: (v, h) => `已显示 ${v} · 已隐藏 ${h}`,
+        ctxOpen: "打开应用",
+        ctxHide: "隐藏此应用",
+        ctxMoveNext: "移至下一页",
+        ctxMovePrev: "移至上一页",
+        ctxMoveNew: "新建页面并移入",
+        toastLaunched: (name) => `正在启动「${name}」`,
+        toastHidden: (name) => `已隐藏「${name}」（可在右上角设置中随时恢复）`,
+        toastDragTip: "按住任意应用拖动即可换位，拖到左右边缘自动翻页（支持页尾留空）",
+        toastDensity: (c, r) => `已切换为 ${c} × ${r} 网格（隔页独立不串页）`,
+        toastReset: "已恢复默认分页布局",
+        prefGestureTitle: "触控板手势唤起",
+        prefPinchToggle: "启用四指捏合唤起 / 展开关闭",
+        prefTrackpadStatus: "触控板状态",
+        prefTrackpadConnected: "已连接 1 个内置触控板（模拟）",
+        prefSensitivity: "手势灵敏度",
+        prefGridTitle: "网格布局与外观",
+        prefGridDensity: "每页网格密度",
+        prefDockIcon: "在程序坞保留入口图标",
+        prefResetHint: "所有排布与隐藏变更实时生效"
+      },
+      en: {
+        menuDemo: "Interactive Web Demo",
+        downloadBtn: "Download macOS (.zip)",
+        tryPrompt: "Try it:",
+        chipPinch: "🤏 Simulate 4-Finger Pinch",
+        chipDrag: "✋ Drag & Cross-Page",
+        chipHide: "👁 5-Col App Visibility Grid",
+        chipSearch: "🔍 Search “wx” / “code”",
+        chipDensity: "📐 Switch Grid Density",
+        closedTitle: "LaunchDeck Dismissed",
+        closedDesc: "Click the LaunchDeck Dock icon below, trigger 4-Finger Pinch above, or press ⌥ Space.",
+        reopenBtn: "Pinch to Open LaunchDeck",
+        searchPlaceholder: "Search apps",
+        prevPage: "Prev",
+        nextPage: "Next",
+        newPage: "New Page",
+        tabApps: "Apps",
+        tabPrefs: "Preferences",
+        noMatch: "No matching apps found",
+        hideUtilities: "Hide System Utilities",
+        showAll: "Show All",
+        resetLayout: "Reset Layout",
+        shownHiddenFmt: (v, h) => `Visible ${v} · Hidden ${h}`,
+        ctxOpen: "Open App",
+        ctxHide: "Hide This App",
+        ctxMoveNext: "Move to Next Page",
+        ctxMovePrev: "Move to Previous Page",
+        ctxMoveNew: "Move to New Page",
+        toastLaunched: (name) => `Launching ${name}…`,
+        toastHidden: (name) => `Hidden "${name}" (restore anytime in Settings)`,
+        toastDragTip: "Drag any icon to reorder, or hold near the left/right edges to flip pages!",
+        toastDensity: (c, r) => `Switched to ${c} × ${r} grid (pages remain independent)`,
+        toastReset: "Restored default page layout",
+        prefGestureTitle: "Trackpad Gesture",
+        prefPinchToggle: "Enable 4-finger pinch open / spread close",
+        prefTrackpadStatus: "Trackpad Status",
+        prefTrackpadConnected: "1 Built-in Trackpad Connected (Simulated)",
+        prefSensitivity: "Sensitivity",
+        prefGridTitle: "Grid & Appearance",
+        prefGridDensity: "Grid Density per Page",
+        prefDockIcon: "Keep LaunchDeck icon in Dock",
+        prefResetHint: "All layout & visibility changes apply live"
+      }
+    };
+
+    let lang = (navigator.language || "").toLowerCase().startsWith("zh") ? "zh" : "en";
+    const t = (key, ...args) => {
+      const val = I18N[lang][key];
+      return typeof val === "function" ? val(...args) : val;
+    };
+
+    // =========================================================================
+    // Crisp SVG Squircle App Icons
+    // =========================================================================
+    function makeIconSVG(bg1, bg2, glyph, glyphColor = "#fff") {
+      const id = "g" + Math.random().toString(36).slice(2, 8);
+      return `<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="${bg1}"/>
+            <stop offset="100%" stop-color="${bg2}"/>
+          </linearGradient>
+        </defs>
+        <rect width="64" height="64" rx="15" fill="url(#${id})"/>
+        <rect width="64" height="32" rx="15" fill="rgba(255,255,255,0.12)"/>
+        <g fill="${glyphColor}" stroke="${glyphColor}">${glyph}</g>
+      </svg>`;
+    }
+
+    const ALL_APPS = [
+      // Page 1 (21 daily apps -> intentionally leaves 3 clean empty slots at the tail of 6x4!)
+      { id: "chrome", name: "Google Chrome", zh: "Google Chrome", keys: "google chrome browser liulanqi", cat: "user", svg: makeIconSVG("#ffffff", "#f1f5f9", `<circle cx="32" cy="32" r="19" fill="#EA4335" stroke="none"/><path d="M32 32 L51 32 A19 19 0 0 1 23 48.5 Z" fill="#FBBC05" stroke="none"/><path d="M32 32 L23 48.5 A19 19 0 0 1 15.5 22.5 Z" fill="#34A853" stroke="none"/><circle cx="32" cy="32" r="9.5" fill="#fff" stroke="none"/><circle cx="32" cy="32" r="7" fill="#4285F4" stroke="none"/>`) },
+      { id: "chatgpt", name: "ChatGPT", zh: "ChatGPT", keys: "chatgpt openai ai gpt", cat: "user", svg: makeIconSVG("#ffffff", "#f4f4f6", `<circle cx="32" cy="32" r="14" fill="none" stroke="#18181b" stroke-width="3.2"/><circle cx="32" cy="22" r="5.5" fill="none" stroke="#18181b" stroke-width="2.6"/><circle cx="40.5" cy="27" r="5.5" fill="none" stroke="#18181b" stroke-width="2.6"/><circle cx="40.5" cy="37" r="5.5" fill="none" stroke="#18181b" stroke-width="2.6"/><circle cx="32" cy="42" r="5.5" fill="none" stroke="#18181b" stroke-width="2.6"/><circle cx="23.5" cy="37" r="5.5" fill="none" stroke="#18181b" stroke-width="2.6"/><circle cx="23.5" cy="27" r="5.5" fill="none" stroke="#18181b" stroke-width="2.6"/>`) },
+      { id: "claude", name: "Claude", zh: "Claude", keys: "claude anthropic ai", cat: "user", svg: makeIconSVG("#e27750", "#cc5d38", `<g stroke="#fff" stroke-width="3.6" stroke-linecap="round"><line x1="32" y1="14" x2="32" y2="50"/><line x1="14" y1="32" x2="50" y2="32"/><line x1="19" y1="19" x2="45" y2="45"/><line x1="45" y1="19" x2="19" y2="45"/></g>`) },
+      { id: "gemini", name: "Gemini", zh: "Gemini", keys: "gemini google ai", cat: "user", svg: makeIconSVG("#ffffff", "#eef2ff", `<path d="M32 12 C34 25 39 30 52 32 C39 34 34 39 32 52 C30 39 25 34 12 32 C25 30 30 25 32 12 Z" fill="#4285F4" stroke="none"/>`) },
+      { id: "vscode", name: "VS Code", zh: "Visual Studio Code", keys: "visual studio code vscode vsc editor", cat: "user", svg: makeIconSVG("#ffffff", "#e8f3ff", `<path d="M18 24 L42 46 L48 43 L48 21 L42 18 L18 40 L14 37 L24 32 L14 27 Z" fill="#007ACC" stroke="none"/>`) },
+      { id: "terminal", name: "Terminal", zh: "终端", keys: "terminal zhongduan zd shell bash zsh", cat: "system", svg: makeIconSVG("#27272a", "#111113", `<path d="M18 23 L29 31 L18 39" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><line x1="33" y1="41" x2="46" y2="41" stroke="#4ade80" stroke-width="4" stroke-linecap="round"/>`) },
+      { id: "wechat", name: "WeChat", zh: "微信", keys: "wechat weixin wx chat", cat: "user", svg: makeIconSVG("#2dc100", "#1aad19", `<ellipse cx="26" cy="29" rx="13" ry="10.5" fill="#fff" stroke="none"/><ellipse cx="39" cy="37" rx="11" ry="8.8" fill="#eaffea" stroke="none"/><circle cx="22" cy="28" r="1.8" fill="#1aad19" stroke="none"/><circle cx="30" cy="28" r="1.8" fill="#1aad19" stroke="none"/>`) },
+      { id: "feishu", name: "Feishu", zh: "飞书", keys: "feishu lark fs", cat: "user", svg: makeIconSVG("#ffffff", "#e6f7ff", `<path d="M16 18 L46 28 L30 36 Z" fill="#00D6B9" stroke="none"/><path d="M16 18 L30 36 L26 48 Z" fill="#3370FF" stroke="none"/><path d="M30 36 L48 34 L26 48 Z" fill="#1456F0" stroke="none"/>`) },
+      { id: "telegram", name: "Telegram", zh: "Telegram", keys: "telegram tg dianbao", cat: "user", svg: makeIconSVG("#38bdf8", "#0284c7", `<path d="M47 18 L15 30 L26 34 L43 22 L30 37 L41 45 Z" fill="#fff" stroke="none"/>`) },
+      { id: "dingtalk", name: "DingTalk", zh: "钉钉", keys: "dingtalk dingding dd", cat: "user", svg: makeIconSVG("#2563eb", "#1d4ed8", `<path d="M20 18 C32 20 44 25 46 31 C40 31 35 33 33 38 L37 39 L29 48 L30 39 L24 37 C22 31 20 24 20 18 Z" fill="#fff" stroke="none"/>`) },
+      { id: "qq", name: "QQ", zh: "QQ", keys: "qq tencent", cat: "user", svg: makeIconSVG("#ffffff", "#f1f5f9", `<ellipse cx="32" cy="34" rx="14" ry="16" fill="#18181b" stroke="none"/><ellipse cx="32" cy="37" rx="9" ry="10" fill="#fff" stroke="none"/><ellipse cx="32" cy="28" rx="6" ry="3.2" fill="#f59e0b" stroke="none"/><path d="M22 33 Q32 38 42 33" fill="none" stroke="#ef4444" stroke-width="3.5" stroke-linecap="round"/>`) },
+      { id: "slack", name: "Slack", zh: "Slack", keys: "slack team chat", cat: "user", svg: makeIconSVG("#4a154b", "#350d36", `<rect x="20" y="25" width="11" height="5" rx="2.5" fill="#36C5F0" stroke="none"/><rect x="27" y="16" width="5" height="11" rx="2.5" fill="#2EB67D" stroke="none"/><rect x="33" y="34" width="11" height="5" rx="2.5" fill="#ECB22E" stroke="none"/><rect x="32" y="37" width="5" height="11" rx="2.5" fill="#E01E5A" stroke="none"/>`) },
+      { id: "figma", name: "Figma", zh: "Figma", keys: "figma design ui sheji", cat: "user", svg: makeIconSVG("#27272a", "#18181b", `<circle cx="37" cy="32" r="6" fill="#1ABCFE" stroke="none"/><rect x="21" y="16" width="11" height="11" rx="5.5" fill="#F24E1E" stroke="none"/><rect x="32" y="16" width="11" height="11" rx="5.5" fill="#FF7262" stroke="none"/><rect x="21" y="27" width="11" height="11" rx="5.5" fill="#A259FF" stroke="none"/><rect x="21" y="38" width="11" height="11" rx="5.5" fill="#0ACF83" stroke="none"/>`) },
+      { id: "capcut", name: "CapCut", zh: "剪映专业版", keys: "capcut jianying jy video shipin", cat: "user", svg: makeIconSVG("#18181b", "#09090b", `<path d="M18 22 L46 42 M46 22 L18 42" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/><rect x="16" y="25" width="32" height="14" rx="4" fill="none" stroke="#fff" stroke-width="2.5"/>`) },
+      { id: "notion", name: "Notion", zh: "Notion", keys: "notion notes doc biji", cat: "user", svg: makeIconSVG("#ffffff", "#f4f4f5", `<rect x="17" y="15" width="30" height="34" rx="5" fill="#fff" stroke="#18181b" stroke-width="3"/><path d="M25 41 V23 L39 41 V23" fill="none" stroke="#18181b" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`) },
+      { id: "spotify", name: "Spotify", zh: "Spotify", keys: "spotify music yinyue yy", cat: "user", svg: makeIconSVG("#22c55e", "#15803d", `<path d="M18 26 Q32 21 46 27" fill="none" stroke="#111" stroke-width="3.8" stroke-linecap="round"/><path d="M21 34 Q32 30 43 35" fill="none" stroke="#111" stroke-width="3.4" stroke-linecap="round"/><path d="M24 41 Q32 38.5 40 42" fill="none" stroke="#111" stroke-width="3" stroke-linecap="round"/>`) },
+      { id: "safari", name: "Safari", zh: "Safari 浏览器", keys: "safari browser liulanqi", cat: "system", svg: makeIconSVG("#38bdf8", "#2563eb", `<circle cx="32" cy="32" r="20" fill="none" stroke="rgba(255,255,255,0.85)" stroke-width="2.5"/><polygon points="32,16 37,32 32,35 27,32" fill="#ef4444" stroke="none"/><polygon points="32,48 37,32 32,29 27,32" fill="#fff" stroke="none"/>`) },
+      { id: "appstore", name: "App Store", zh: "App Store", keys: "app store shangdian", cat: "system", svg: makeIconSVG("#38bdf8", "#1d4ed8", `<path d="M32 16 L19 46 M32 16 L45 46 M21 38 L43 38" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round"/>`) },
+      { id: "notes", name: "Notes", zh: "备忘录", keys: "notes beiwanglu bwl", cat: "system", svg: makeIconSVG("#ffffff", "#f8fafc", `<rect x="0" y="0" width="64" height="18" fill="#facc15" stroke="none"/><line x1="12" y1="29" x2="52" y2="29" stroke="#cbd5e1" stroke-width="2"/><line x1="12" y1="39" x2="52" y2="39" stroke="#cbd5e1" stroke-width="2"/><line x1="12" y1="49" x2="40" y2="49" stroke="#cbd5e1" stroke-width="2"/>`) },
+      { id: "termius", name: "Termius", zh: "Termius", keys: "termius ssh server", cat: "user", svg: makeIconSVG("#1e293b", "#0f172a", `<path d="M21 38 C17 38 15 35 16 31 C17 28 19 27 21 27 C23 22 28 20 33 21 C38 22 41 25 42 29 C45 30 47 33 46 36 C45 39 42 40 39 40 L21 40 Z" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M26 30 L30 33 L26 36" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linecap="round"/>`) },
+      { id: "settings", name: "Settings", zh: "系统设置", keys: "system settings xitongshezhi xtsz", cat: "system", svg: makeIconSVG("#94a3b8", "#64748b", `<circle cx="32" cy="32" r="14" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="6 4"/><circle cx="32" cy="32" r="6" fill="none" stroke="#fff" stroke-width="3"/>`) },
+
+      // Page 2 (9 secondary apps)
+      { id: "calendar", name: "Calendar", zh: "日历", keys: "calendar rili rl", cat: "system", svg: makeIconSVG("#ffffff", "#f1f5f9", `<rect x="0" y="0" width="64" height="20" fill="#ef4444" stroke="none"/><text x="32" y="48" text-anchor="middle" font-size="24" font-weight="700" fill="#18181b" stroke="none">24</text>`) },
+      { id: "calculator", name: "Calculator", zh: "计算器", keys: "calculator jisuanqi jsq", cat: "system", svg: makeIconSVG("#334155", "#1e293b", `<rect x="16" y="14" width="32" height="10" rx="3" fill="#475569" stroke="none"/><circle cx="21" cy="34" r="4" fill="#94a3b8" stroke="none"/><circle cx="32" cy="34" r="4" fill="#94a3b8" stroke="none"/><circle cx="43" cy="34" r="4" fill="#f97316" stroke="none"/><circle cx="21" cy="45" r="4" fill="#94a3b8" stroke="none"/><circle cx="32" cy="45" r="4" fill="#94a3b8" stroke="none"/><circle cx="43" cy="45" r="4" fill="#f97316" stroke="none"/>`) },
+      { id: "weather", name: "Weather", zh: "天气", keys: "weather tianqi tq", cat: "system", svg: makeIconSVG("#38bdf8", "#0284c7", `<circle cx="39" cy="24" r="9" fill="#fde047" stroke="none"/><path d="M22 44 H42 A8 8 0 0 0 42 28 A11 11 0 0 0 21 31 A7 7 0 0 0 22 44 Z" fill="#fff" stroke="none"/>`) },
+      { id: "maps", name: "Maps", zh: "地图", keys: "maps ditu dt", cat: "system", svg: makeIconSVG("#86efac", "#22c55e", `<path d="M12 46 L52 18" stroke="#fde047" stroke-width="6"/><path d="M18 14 L46 50" stroke="#fff" stroke-width="5"/><circle cx="34" cy="28" r="7" fill="#3b82f6" stroke="#fff" stroke-width="2.5"/>`) },
+      { id: "photos", name: "Photos", zh: "照片", keys: "photos zhaopian zp", cat: "system", svg: makeIconSVG("#ffffff", "#f8fafc", `<ellipse cx="32" cy="21" rx="5" ry="9" fill="#f97316" stroke="none"/><ellipse cx="42" cy="27" rx="5" ry="9" transform="rotate(60 42 27)" fill="#facc15" stroke="none"/><ellipse cx="42" cy="37" rx="5" ry="9" transform="rotate(120 42 37)" fill="#22c55e" stroke="none"/><ellipse cx="32" cy="43" rx="5" ry="9" fill="#3b82f6" stroke="none"/><ellipse cx="22" cy="37" rx="5" ry="9" transform="rotate(60 22 37)" fill="#a855f7" stroke="none"/><ellipse cx="22" cy="27" rx="5" ry="9" transform="rotate(120 22 27)" fill="#ec4899" stroke="none"/>`) },
+      { id: "mail", name: "Mail", zh: "邮件", keys: "mail youjian yj email", cat: "system", svg: makeIconSVG("#60a5fa", "#2563eb", `<rect x="14" y="20" width="36" height="24" rx="4" fill="#fff" stroke="none"/><path d="M15 21 L32 34 L49 21" fill="none" stroke="#2563eb" stroke-width="2.8" stroke-linejoin="round"/>`) },
+      { id: "preview", name: "Preview", zh: "预览", keys: "preview yulan yl pdf", cat: "system", svg: makeIconSVG("#bae6fd", "#38bdf8", `<rect x="16" y="16" width="26" height="32" rx="4" fill="#fff" stroke="none"/><circle cx="38" cy="36" r="9" fill="rgba(56,189,248,0.35)" stroke="#1e293b" stroke-width="3"/><line x1="44" y1="42" x2="50" y2="48" stroke="#1e293b" stroke-width="3.5" stroke-linecap="round"/>`) },
+      { id: "activity", name: "Activity Monitor", zh: "活动监视器", keys: "activity monitor huodongjianshiqi", cat: "utility", svg: makeIconSVG("#18181b", "#09090b", `<polyline points="10,34 22,34 27,20 33,44 39,28 44,34 54,34" fill="none" stroke="#22c55e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`) },
+      { id: "disk", name: "Disk Utility", zh: "磁盘工具", keys: "disk utility cipangongju", cat: "utility", svg: makeIconSVG("#e2e8f0", "#cbd5e1", `<rect x="16" y="14" width="32" height="36" rx="6" fill="#94a3b8" stroke="none"/><circle cx="32" cy="30" r="10" fill="#e2e8f0" stroke="none"/><circle cx="32" cy="30" r="3" fill="#475569" stroke="none"/>`) },
+
+      // Pre-hidden system clutter apps (users can restore them in 1 click inside the 5-column grid!)
+      { id: "chess", name: "Chess", zh: "国际象棋", keys: "chess guojixiangqi", cat: "system", defaultHidden: true, svg: makeIconSVG("#78716c", "#44403c", `<path d="M22 46 H42 L39 38 H25 Z M27 38 L29 24 L25 22 L31 16 L38 22 L35 28 L37 38 Z" fill="#fef3c7" stroke="none"/>`) },
+      { id: "tips", name: "Tips", zh: "提示", keys: "tips tishi", cat: "system", defaultHidden: true, svg: makeIconSVG("#fde047", "#eab308", `<circle cx="32" cy="27" r="10" fill="#fff" stroke="none"/><rect x="27" y="38" width="10" height="6" rx="2" fill="#fff" stroke="none"/>`) },
+      { id: "dictionary", name: "Dictionary", zh: "词典", keys: "dictionary cidian", cat: "system", defaultHidden: true, svg: makeIconSVG("#ef4444", "#b91c1c", `<text x="32" y="40" text-anchor="middle" font-size="22" font-weight="700" fill="#fff" stroke="none">Aa</text>`) },
+      { id: "stickies", name: "Stickies", zh: "便笺", keys: "stickies bianqian", cat: "system", defaultHidden: true, svg: makeIconSVG("#fef08a", "#facc15", `<rect x="16" y="18" width="32" height="28" rx="4" fill="#fff" opacity="0.65" stroke="none"/>`) },
+      { id: "stocks", name: "Stocks", zh: "股市", keys: "stocks gushi", cat: "system", defaultHidden: true, svg: makeIconSVG("#1e293b", "#0f172a", `<polyline points="12,42 24,32 32,36 44,20 52,24" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/>`) },
+      { id: "printcenter", name: "Print Center", zh: "打印中心", keys: "print center dayinzhongxin", cat: "utility", defaultHidden: true, svg: makeIconSVG("#cbd5e1", "#94a3b8", `<rect x="16" y="25" width="32" height="16" rx="4" fill="#334155" stroke="none"/><rect x="22" y="16" width="20" height="10" fill="#fff" stroke="none"/><rect x="22" y="35" width="20" height="12" fill="#fff" stroke="none"/>`) },
+      { id: "colorsync", name: "ColorSync Utility", zh: "色彩同步实用工具", keys: "colorsync utility secai", cat: "utility", defaultHidden: true, svg: makeIconSVG("#ffffff", "#e2e8f0", `<circle cx="32" cy="24" r="11" fill="rgba(239,68,68,0.65)" stroke="none"/><circle cx="25" cy="36" r="11" fill="rgba(34,197,94,0.65)" stroke="none"/><circle cx="39" cy="36" r="11" fill="rgba(59,130,246,0.65)" stroke="none"/>`) },
+      { id: "grapher", name: "Grapher", zh: "图形计算器", keys: "grapher tuxing", cat: "utility", defaultHidden: true, svg: makeIconSVG("#334155", "#1e293b", `<path d="M14 42 Q26 12 34 32 T50 22" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/>`) },
+      { id: "airport", name: "AirPort Utility", zh: "AirPort 实用工具", keys: "airport utility wifi", cat: "utility", defaultHidden: true, svg: makeIconSVG("#e2e8f0", "#cbd5e1", `<path d="M18 28 Q32 16 46 28" fill="none" stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round"/><path d="M24 35 Q32 27 40 35" fill="none" stroke="#3b82f6" stroke-width="3.5" stroke-linecap="round"/><circle cx="32" cy="42" r="3" fill="#3b82f6" stroke="none"/>`) },
+      { id: "migration", name: "Migration Assistant", zh: "迁移助理", keys: "migration assistant qianyi", cat: "utility", defaultHidden: true, svg: makeIconSVG("#64748b", "#475569", `<path d="M18 32 H44 M36 24 L45 32 L36 40" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`) }
+    ];
+
+    const APPS_BY_ID = Object.fromEntries(ALL_APPS.map(a => [a.id, a]));
+
+    // =========================================================================
+    // Application State
+    // =========================================================================
+    function createInitialState() {
+      const hidden = new Set(ALL_APPS.filter(a => a.defaultHidden).map(a => a.id));
+      const page1 = ALL_APPS.slice(0, 21).map(a => a.id); // 21 apps -> 3 empty trailing slots on 6x4!
+      const page2 = ALL_APPS.slice(21, 30).map(a => a.id);
+      return {
+        pages: [page1, page2],
+        hidden,
+        currentPage: 0,
+        columns: 6,
+        rows: 4,
+        pinchEnabled: true,
+        sensitivity: "medium",
+        showDock: true,
+        isOpen: true,
+        settingsOpen: false,
+        settingsTab: "apps", // "apps" | "prefs"
+        settingsOrderSnapshot: [],
+        searchText: "",
+        sheetSearchText: "",
+        selectedSearchIndex: 0
+      };
+    }
+
+    let state = createInitialState();
+
+    // DOM refs
+    const deckPanel = document.getElementById("deckPanel");
+    const desktopEmptyHint = document.getElementById("desktopEmptyHint");
+    const gridViewport = document.getElementById("gridViewport");
+    const pagesTrack = document.getElementById("pagesTrack");
+    const searchGridWrap = document.getElementById("searchGridWrap");
+    const searchGrid = document.getElementById("searchGrid");
+    const pageDots = document.getElementById("pageDots");
+    const searchInput = document.getElementById("searchInput");
+    const searchClearBtn = document.getElementById("searchClearBtn");
+    const settingsBtn = document.getElementById("settingsBtn");
+    const settingsBackdrop = document.getElementById("settingsBackdrop");
+    const sheetBody = document.getElementById("sheetBody");
+    const sheetFooter = document.getElementById("sheetFooter");
+    const sheetSearchBox = document.getElementById("sheetSearchBox");
+    const sheetSearchInput = document.getElementById("sheetSearchInput");
+    const sheetHeaderSpacer = document.getElementById("sheetHeaderSpacer");
+    const tabAppsBtn = document.getElementById("tabAppsBtn");
+    const tabPrefsBtn = document.getElementById("tabPrefsBtn");
+    const edgeLeft = document.getElementById("edgeLeft");
+    const edgeRight = document.getElementById("edgeRight");
+    const edgeRightIcon = document.getElementById("edgeRightIcon");
+    const edgeRightText = document.getElementById("edgeRightText");
+    const contextMenu = document.getElementById("contextMenu");
+    const macDock = document.getElementById("macDock");
+    const pinchOverlay = document.getElementById("pinchOverlay");
+    const toastEl = document.getElementById("toast");
+
+    function appDisplayName(app) {
+      return lang === "zh" ? app.zh : app.name;
+    }
+
+    function pageCapacity() {
+      return state.columns * state.rows;
+    }
+
+    function iconPixelSize() {
+      if (state.columns <= 6) return 64;
+      if (state.rows >= 5) return 50;
+      return 58;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2300);
+    }
+
+    // =========================================================================
+    // Layout & Mutation Helpers (strictly independent pages!)
+    // =========================================================================
+    function findLocation(appId) {
+      for (let p = 0; p < state.pages.length; p++) {
+        const idx = state.pages[p].indexOf(appId);
+        if (idx !== -1) return { page: p, index: idx };
+      }
+      return null;
+    }
+
+    function cascadeOverflow(startPage) {
+      const cap = pageCapacity();
+      let p = startPage;
+      while (p < state.pages.length) {
+        if (state.pages[p].length > cap) {
+          const overflow = state.pages[p].pop();
+          if (p + 1 >= state.pages.length) {
+            state.pages.push([overflow]);
+          } else {
+            state.pages[p + 1].unshift(overflow);
+          }
+        }
+        p++;
+      }
+    }
+
+    function moveApp(appId, targetPage, targetIndex = null) {
+      const src = findLocation(appId);
+      if (!src) return;
+      while (state.pages.length <= targetPage) state.pages.push([]);
+      state.pages[src.page].splice(src.index, 1);
+      const insertAt = targetIndex === null
+        ? state.pages[targetPage].length
+        : Math.max(0, Math.min(targetIndex, state.pages[targetPage].length));
+      state.pages[targetPage].splice(insertAt, 0, appId);
+      cascadeOverflow(targetPage);
+    }
+
+    function pruneEmptyPages() {
+      const cleaned = state.pages.filter(p => p.length > 0);
+      state.pages = cleaned.length ? cleaned : [[]];
+      if (state.currentPage >= state.pages.length) {
+        state.currentPage = Math.max(0, state.pages.length - 1);
+      }
+    }
+
+    function hideApp(appId) {
+      state.hidden.add(appId);
+      state.pages.forEach(p => {
+        const idx = p.indexOf(appId);
+        if (idx !== -1) p.splice(idx, 1);
+      });
+      pruneEmptyPages();
+      renderAll();
+    }
+
+    function unhideApp(appId) {
+      state.hidden.delete(appId);
+      const cap = pageCapacity();
+      const last = state.pages[state.pages.length - 1];
+      if (last && last.length < cap) {
+        last.push(appId);
+      } else {
+        state.pages.push([appId]);
+      }
+      renderAll();
+    }
+
+    function setGridDensity(cols, rows) {
+      state.columns = cols;
+      state.rows = rows;
+      const cap = pageCapacity();
+      // Keep every page strictly independent: never pull later pages backward!
+      const updated = [];
+      for (const page of state.pages) {
+        if (!page.length) continue;
+        if (page.length <= cap) {
+          updated.push(page);
+        } else {
+          for (let i = 0; i < page.length; i += cap) {
+            updated.push(page.slice(i, i + cap));
+          }
+        }
+      }
+      state.pages = updated.length ? updated : [[]];
+      state.currentPage = Math.min(state.currentPage, state.pages.length - 1);
+      renderAll();
+      showToast(t("toastDensity", cols, rows));
+    }
+
+    // =========================================================================
+    // Rendering
+    // =========================================================================
+    function applyI18n() {
+      document.querySelectorAll("[data-i18n]").forEach(el => {
+        const key = el.getAttribute("data-i18n");
+        el.textContent = t(key);
+      });
+      searchInput.placeholder = t("searchPlaceholder");
+      sheetSearchInput.placeholder = t("searchPlaceholder");
+      document.getElementById("langToggleBtn").textContent = lang === "zh" ? "EN" : "中文";
+    }
+
+    function makeTileElement(app, isHighlighted = false) {
+      const el = document.createElement("div");
+      el.className = "app-tile" + (isHighlighted ? " highlighted" : "");
+      if (dragState && dragState.appId === app.id) {
+        el.classList.add("drag-placeholder");
+      }
+      el.dataset.appId = app.id;
+      const iconSz = iconPixelSize();
+      el.innerHTML = `
+        <div class="app-icon-wrap" style="width:${iconSz}px;height:${iconSz}px;">${app.svg}</div>
+        <div class="app-name">${appDisplayName(app)}</div>
+      `;
+
+      el.addEventListener("contextmenu", (e) => {
+        e.preventDefault();
+        openContextMenu(e.clientX, e.clientY, app);
+      });
+
+      return el;
+    }
+
+    function renderPages() {
+      const query = state.searchText.trim().toLowerCase();
+      searchClearBtn.classList.toggle("visible", query.length > 0);
+
+      if (query.length > 0) {
+        pagesTrack.style.visibility = "hidden";
+        searchGridWrap.classList.add("visible");
+        pageDots.style.visibility = "hidden";
+
+        const visibleIds = state.pages.flat();
+        const matches = visibleIds
+          .map(id => APPS_BY_ID[id])
+          .filter(app => app && (
+            app.name.toLowerCase().includes(query) ||
+            app.zh.toLowerCase().includes(query) ||
+            app.keys.includes(query)
+          ));
+
+        searchGrid.style.gridTemplateColumns = `repeat(${state.columns}, minmax(0, 1fr))`;
+        searchGrid.innerHTML = "";
+        if (!matches.length) {
+          searchGrid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;min-height:280px;">${t("noMatch")}</div>`;
+        } else {
+          state.selectedSearchIndex = Math.min(state.selectedSearchIndex, matches.length - 1);
+          matches.forEach((app, idx) => {
+            const tile = makeTileElement(app, idx === state.selectedSearchIndex);
+            tile.addEventListener("click", () => launchApp(app));
+            searchGrid.appendChild(tile);
+          });
+        }
+        return;
+      }
+
+      pagesTrack.style.visibility = "visible";
+      searchGridWrap.classList.remove("visible");
+      pageDots.style.visibility = state.pages.length > 1 ? "visible" : "hidden";
+
+      pagesTrack.innerHTML = "";
+      const viewportH = gridViewport.clientHeight || 470;
+      const usableH = Math.max(240, viewportH - 28);
+      const tileH = Math.min(state.rows >= 5 ? 92 : 114, Math.floor((usableH - (state.rows - 1) * 10) / state.rows));
+
+      state.pages.forEach((pageIds, pIdx) => {
+        const pageEl = document.createElement("div");
+        pageEl.className = "grid-page";
+        pageEl.dataset.pageIndex = pIdx;
+        pageEl.style.gridTemplateColumns = `repeat(${state.columns}, minmax(0, 1fr))`;
+        pageEl.style.gridTemplateRows = `repeat(${state.rows}, ${tileH}px)`;
+
+        if (pageIds.length === 0) {
+          pageEl.style.display = "flex";
+          pageEl.innerHTML = `<div class="empty-state">${lang === "zh" ? "松手将应用放到这一页" : "Drop app here"}</div>`;
+        } else {
+          pageIds.forEach(id => {
+            const app = APPS_BY_ID[id];
+            if (!app) return;
+            pageEl.appendChild(makeTileElement(app));
+          });
+        }
+        pagesTrack.appendChild(pageEl);
+      });
+
+      updateTrackTransform(0);
+
+      // Dots
+      pageDots.innerHTML = "";
+      state.pages.forEach((_, idx) => {
+        const dot = document.createElement("button");
+        dot.className = "page-dot" + (idx === state.currentPage ? " active" : "");
+        dot.ariaLabel = `Page ${idx + 1}`;
+        dot.addEventListener("click", () => goToPage(idx));
+        pageDots.appendChild(dot);
+      });
+    }
+
+    function updateTrackTransform(extraPx = 0) {
+      const w = gridViewport.clientWidth || 960;
+      const x = -state.currentPage * w + extraPx;
+      pagesTrack.style.transform = `translate3d(${x}px, 0, 0)`;
+    }
+
+    function goToPage(index) {
+      const clamped = Math.max(0, Math.min(index, state.pages.length - 1));
+      state.currentPage = clamped;
+      pagesTrack.classList.remove("swiping");
+      updateTrackTransform(0);
+      Array.from(pageDots.children).forEach((d, i) => d.classList.toggle("active", i === clamped));
+    }
+
+    function renderSettingsSheet() {
+      settingsBackdrop.classList.toggle("open", state.settingsOpen);
+      settingsBtn.classList.toggle("active", state.settingsOpen);
+      if (!state.settingsOpen) return;
+
+      tabAppsBtn.classList.toggle("active", state.settingsTab === "apps");
+      tabPrefsBtn.classList.toggle("active", state.settingsTab === "prefs");
+      sheetSearchBox.style.display = state.settingsTab === "apps" ? "flex" : "none";
+      sheetHeaderSpacer.style.display = state.settingsTab === "prefs" ? "block" : "none";
+
+      if (state.settingsTab === "apps") {
+        const q = state.sheetSearchText.trim().toLowerCase();
+        const ordered = state.settingsOrderSnapshot
+          .map(id => APPS_BY_ID[id])
+          .filter(Boolean)
+          .filter(app => !q || app.name.toLowerCase().includes(q) || app.zh.toLowerCase().includes(q) || app.keys.includes(q));
+
+        if (!ordered.length) {
+          sheetBody.innerHTML = `<div class="empty-state" style="min-height:260px;">${t("noMatch")}</div>`;
+        } else {
+          const grid = document.createElement("div");
+          grid.className = "vis-grid";
+          ordered.forEach(app => {
+            const isVis = !state.hidden.has(app.id);
+            const tile = document.createElement("button");
+            tile.className = "vis-tile" + (isVis ? " visible" : "");
+            tile.innerHTML = `
+              <span class="vis-badge">✓</span>
+              <div class="app-icon-wrap">${app.svg}</div>
+              <div class="vis-name">${appDisplayName(app)}</div>
+            `;
+            tile.addEventListener("click", () => {
+              if (state.hidden.has(app.id)) unhideApp(app.id);
+              else hideApp(app.id);
+              renderSettingsSheet();
+            });
+            grid.appendChild(tile);
+          });
+          sheetBody.innerHTML = "";
+          sheetBody.appendChild(grid);
+        }
+
+        const visibleCount = state.pages.reduce((s, p) => s + p.length, 0);
+        sheetFooter.innerHTML = `
+          <span>${t("shownHiddenFmt", visibleCount, state.hidden.size)}</span>
+          <div class="sheet-footer-btns">
+            <button class="small-btn" id="btnHideUtils">${t("hideUtilities")}</button>
+            <button class="small-btn" id="btnShowAll" ${state.hidden.size === 0 ? "disabled" : ""}>${t("showAll")}</button>
+          </div>
+        `;
+        document.getElementById("btnHideUtils").onclick = () => {
+          ALL_APPS.filter(a => a.cat === "utility").forEach(a => hideApp(a.id));
+          renderSettingsSheet();
+        };
+        document.getElementById("btnShowAll").onclick = () => {
+          Array.from(state.hidden).forEach(id => unhideApp(id));
+          renderSettingsSheet();
+        };
+      } else {
+        sheetBody.innerHTML = `
+          <div class="pref-section">
+            <div class="pref-section-title">${t("prefGestureTitle")}</div>
+            <div class="pref-card">
+              <div class="pref-row">
+                <span>${t("prefPinchToggle")}</span>
+                <button class="mac-switch ${state.pinchEnabled ? "on" : ""}" id="swPinch"></button>
+              </div>
+              <div class="pref-row">
+                <span>${t("prefTrackpadStatus")}</span>
+                <span style="color:#16a34a;font-size:12px;">● ${t("prefTrackpadConnected")}</span>
+              </div>
+              <div class="pref-row">
+                <span>${t("prefSensitivity")}</span>
+                <select class="pref-select" id="selSens">
+                  <option value="high" ${state.sensitivity === "high" ? "selected" : ""}>${lang === "zh" ? "灵敏" : "High"}</option>
+                  <option value="medium" ${state.sensitivity === "medium" ? "selected" : ""}>${lang === "zh" ? "适中" : "Medium"}</option>
+                  <option value="low" ${state.sensitivity === "low" ? "selected" : ""}>${lang === "zh" ? "稳重" : "Low"}</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div class="pref-section">
+            <div class="pref-section-title">${t("prefGridTitle")}</div>
+            <div class="pref-card">
+              <div class="pref-row">
+                <span>${t("prefGridDensity")}</span>
+                <select class="pref-select" id="selDensity">
+                  <option value="6x4" ${state.columns === 6 && state.rows === 4 ? "selected" : ""}>6 × 4 (${lang === "zh" ? "大图标" : "Large"})</option>
+                  <option value="7x4" ${state.columns === 7 && state.rows === 4 ? "selected" : ""}>7 × 4 (${lang === "zh" ? "默认" : "Default"})</option>
+                  <option value="8x5" ${state.columns === 8 && state.rows === 5 ? "selected" : ""}>8 × 5 (${lang === "zh" ? "紧凑" : "Compact"})</option>
+                </select>
+              </div>
+              <div class="pref-row">
+                <span>${t("prefDockIcon")}</span>
+                <button class="mac-switch ${state.showDock ? "on" : ""}" id="swDock"></button>
+              </div>
+            </div>
+          </div>
+        `;
+        document.getElementById("swPinch").onclick = () => {
+          state.pinchEnabled = !state.pinchEnabled;
+          renderSettingsSheet();
+        };
+        document.getElementById("selSens").onchange = (e) => {
+          state.sensitivity = e.target.value;
+        };
+        document.getElementById("selDensity").onchange = (e) => {
+          const [c, r] = e.target.value.split("x").map(Number);
+          setGridDensity(c, r);
+          renderSettingsSheet();
+        };
+        document.getElementById("swDock").onclick = () => {
+          state.showDock = !state.showDock;
+          renderDock();
+          renderSettingsSheet();
+        };
+
+        sheetFooter.innerHTML = `
+          <span>${t("prefResetHint")}</span>
+          <div class="sheet-footer-btns">
+            <button class="small-btn" id="btnResetLayout">${t("resetLayout")}</button>
+          </div>
+        `;
+        document.getElementById("btnResetLayout").onclick = () => {
+          const fresh = createInitialState();
+          state.pages = fresh.pages;
+          state.hidden = fresh.hidden;
+          state.columns = fresh.columns;
+          state.rows = fresh.rows;
+          state.currentPage = 0;
+          snapshotSettingsOrder();
+          renderAll();
+          showToast(t("toastReset"));
+        };
+      }
+    }
+
+    function renderDock() {
+      const dockApps = ["chrome", "wechat", "vscode", "terminal"];
+      const launchDeckIcon = makeIconSVG("#2a71f5", "#583de0", `
+        <rect x="13" y="13" width="10" height="10" rx="2.8" fill="rgba(255,255,255,0.95)" stroke="none"/>
+        <rect x="27" y="13" width="10" height="10" rx="2.8" fill="rgba(184,235,255,0.95)" stroke="none"/>
+        <rect x="41" y="13" width="10" height="10" rx="2.8" fill="rgba(255,224,166,0.95)" stroke="none"/>
+        <rect x="13" y="27" width="10" height="10" rx="2.8" fill="rgba(194,250,210,0.95)" stroke="none"/>
+        <rect x="27" y="27" width="10" height="10" rx="2.8" fill="rgba(255,255,255,0.98)" stroke="none"/>
+        <rect x="41" y="27" width="10" height="10" rx="2.8" fill="rgba(250,189,220,0.95)" stroke="none"/>
+        <rect x="13" y="41" width="10" height="10" rx="2.8" fill="rgba(210,220,255,0.95)" stroke="none"/>
+        <rect x="27" y="41" width="10" height="10" rx="2.8" fill="rgba(255,245,194,0.95)" stroke="none"/>
+        <rect x="41" y="41" width="10" height="10" rx="2.8" fill="rgba(255,255,255,0.95)" stroke="none"/>
+      `);
+
+      macDock.innerHTML = "";
+      if (state.showDock) {
+        const ldBtn = document.createElement("button");
+        ldBtn.className = "dock-item" + (state.isOpen ? " active-dot" : "");
+        ldBtn.title = "LaunchDeck";
+        ldBtn.innerHTML = launchDeckIcon;
+        ldBtn.onclick = () => togglePanel();
+        macDock.appendChild(ldBtn);
+
+        const sep = document.createElement("div");
+        sep.className = "dock-sep";
+        macDock.appendChild(sep);
+      }
+
+      dockApps.forEach(id => {
+        const app = APPS_BY_ID[id];
+        const btn = document.createElement("button");
+        btn.className = "dock-item";
+        btn.title = appDisplayName(app);
+        btn.innerHTML = app.svg;
+        btn.onclick = () => launchApp(app);
+        macDock.appendChild(btn);
+      });
+    }
+
+    function renderPanelVisibility() {
+      deckPanel.classList.toggle("hidden", !state.isOpen);
+      desktopEmptyHint.classList.toggle("visible", !state.isOpen);
+      renderDock();
+    }
+
+    function renderAll() {
+      applyI18n();
+      renderPages();
+      renderSettingsSheet();
+      renderPanelVisibility();
+    }
+
+    // =========================================================================
+    // Panel Open/Close + Pinch Simulation + App Launch
+    // =========================================================================
+    function togglePanel(withPinchAnim = false) {
+      if (withPinchAnim) {
+        pinchOverlay.classList.remove("animating");
+        void pinchOverlay.offsetWidth;
+        pinchOverlay.classList.add("animating");
+      }
+      state.isOpen = !state.isOpen;
+      if (!state.isOpen) {
+        state.settingsOpen = false;
+        state.searchText = "";
+        searchInput.value = "";
+        closeContextMenu();
+      }
+      renderAll();
+    }
+
+    function openPanel(withPinchAnim = false) {
+      if (!state.isOpen) togglePanel(withPinchAnim);
+    }
+
+    function launchApp(app) {
+      showToast(t("toastLaunched", appDisplayName(app)));
+    }
+
+    function snapshotSettingsOrder() {
+      const visible = ALL_APPS.filter(a => !state.hidden.has(a.id)).sort((a, b) => appDisplayName(a).localeCompare(appDisplayName(b)));
+      const hidden = ALL_APPS.filter(a => state.hidden.has(a.id)).sort((a, b) => appDisplayName(a).localeCompare(appDisplayName(b)));
+      state.settingsOrderSnapshot = [...visible, ...hidden].map(a => a.id);
+    }
+
+    function openSettings(tab = "apps") {
+      if (!state.isOpen) {
+        state.isOpen = true;
+      }
+      state.settingsOpen = true;
+      state.settingsTab = tab;
+      state.sheetSearchText = "";
+      sheetSearchInput.value = "";
+      snapshotSettingsOrder();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 120fps Custom Floating Drag & Cross-Page Engine
+    // =========================================================================
+    let dragState = null;
+
+    function getViewportSlotIndex(clientX, clientY, maxIndex) {
+      const rect = gridViewport.getBoundingClientRect();
+      const padX = 26, padY = 14, colGap = 10;
+      const gridW = rect.width - padX * 2;
+      const tileW = (gridW - colGap * (state.columns - 1)) / state.columns;
+      const usableH = Math.max(240, rect.height - padY * 2);
+      const tileH = Math.min(state.rows >= 5 ? 92 : 114, Math.floor((usableH - (state.rows - 1) * 10) / state.rows));
+      const rowGap = state.rows > 1 ? Math.max(10, (usableH - state.rows * tileH) / (state.rows - 1)) : 10;
+
+      const x = clientX - rect.left;
+      const y = clientY - rect.top;
+      const col = Math.max(0, Math.min(state.columns - 1, Math.floor((x - padX + colGap * 0.5) / (tileW + colGap))));
+      const row = Math.max(0, Math.min(state.rows - 1, Math.floor((y - padY + rowGap * 0.5) / (tileH + rowGap))));
+      const linear = row * state.columns + col;
+
+      const slotX = padX + col * (tileW + colGap);
+      const slotY = padY + row * (tileH + rowGap);
+      const comfortablyInside = (
+        x >= slotX + tileW * 0.12 && x <= slotX + tileW * 0.88 &&
+        y >= slotY + tileH * 0.12 && y <= slotY + tileH * 0.88
+      );
+
+      return {
+        index: Math.max(0, Math.min(linear, maxIndex)),
+        comfortablyInside
+      };
+    }
+
+    function updateEdgeIndicators() {
+      if (!dragState || !dragState.started) {
+        edgeLeft.classList.remove("visible", "active");
+        edgeRight.classList.remove("visible", "active");
+        return;
+      }
+      const canLeft = state.currentPage > 0;
+      const isLast = state.currentPage >= state.pages.length - 1;
+      const canRight = !isLast || (state.pages[state.currentPage]?.length > 1);
+
+      edgeLeft.classList.toggle("visible", canLeft);
+      edgeLeft.classList.toggle("active", dragState.edgeDir === -1);
+
+      edgeRight.classList.toggle("visible", canRight);
+      edgeRight.classList.toggle("active", dragState.edgeDir === 1);
+      edgeRightIcon.textContent = isLast ? "+" : "›";
+      edgeRightText.textContent = isLast ? t("newPage") : t("nextPage");
+    }
+
+    function performEdgeFlip(dir) {
+      if (dir < 0) {
+        if (state.currentPage > 0) {
+          goToPage(state.currentPage - 1);
+          updateEdgeIndicators();
+          return true;
+        }
+        return false;
+      } else {
+        if (state.currentPage < state.pages.length - 1) {
+          goToPage(state.currentPage + 1);
+          updateEdgeIndicators();
+          return true;
+        } else if (state.pages[state.currentPage].length > 1) {
+          state.pages.push([]);
+          renderPages();
+          goToPage(state.pages.length - 1);
+          updateEdgeIndicators();
+          return true;
+        }
+        return false;
+      }
+    }
+
+    function cancelEdgeTimer() {
+      if (dragState) {
+        clearTimeout(dragState.edgeTimer);
+        dragState.edgeTimer = null;
+        dragState.edgeDir = 0;
+      }
+      updateEdgeIndicators();
+    }
+
+    function startEdgeTimer(dir) {
+      if (!dragState || dragState.edgeDir === dir) return;
+      cancelEdgeTimer();
+      dragState.edgeDir = dir;
+      updateEdgeIndicators();
+
+      const step = () => {
+        if (!dragState || dragState.edgeDir !== dir) return;
+        if (performEdgeFlip(dir)) {
+          dragState.edgeTimer = setTimeout(step, 640);
+        }
+      };
+      dragState.edgeTimer = setTimeout(step, 360);
+    }
+
+    gridViewport.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || state.settingsOpen || state.searchText.trim().length > 0) return;
+      const tile = e.target.closest(".app-tile");
+      if (!tile) return;
+      const appId = tile.dataset.appId;
+      const app = APPS_BY_ID[appId];
+      if (!app) return;
+
+      closeContextMenu();
+      const tileRect = tile.getBoundingClientRect();
+      dragState = {
+        appId,
+        app,
+        pointerId: e.pointerId,
+        startX: e.clientX,
+        startY: e.clientY,
+        grabOffsetX: e.clientX - (tileRect.left + tileRect.width / 2),
+        grabOffsetY: e.clientY - (tileRect.top + tileRect.height / 2),
+        tileW: tileRect.width,
+        tileH: tileRect.height,
+        started: false,
+        floatingEl: null,
+        edgeDir: 0,
+        edgeTimer: null,
+        lastReorderAt: 0
+      };
+      gridViewport.setPointerCapture(e.pointerId);
+    });
+
+    gridViewport.addEventListener("pointermove", (e) => {
+      if (!dragState || e.pointerId !== dragState.pointerId) return;
+
+      const dist = Math.hypot(e.clientX - dragState.startX, e.clientY - dragState.startY);
+      if (!dragState.started) {
+        if (dist < 7) return;
+        dragState.started = true;
+
+        const fl = document.createElement("div");
+        fl.className = "floating-drag-tile";
+        fl.style.width = dragState.tileW + "px";
+        fl.style.height = dragState.tileH + "px";
+        const iconSz = iconPixelSize();
+        fl.innerHTML = `
+          <div class="app-icon-wrap" style="width:${iconSz}px;height:${iconSz}px;">${dragState.app.svg}</div>
+          <div class="app-name">${appDisplayName(dragState.app)}</div>
+        `;
+        document.body.appendChild(fl);
+        dragState.floatingEl = fl;
+        renderPages();
+        updateEdgeIndicators();
+      }
+
+      dragState.floatingEl.style.left = (e.clientX - dragState.grabOffsetX) + "px";
+      dragState.floatingEl.style.top = (e.clientY - dragState.grabOffsetY) + "px";
+
+      const vpRect = gridViewport.getBoundingClientRect();
+      const localX = e.clientX - vpRect.left;
+      const edgeW = 48;
+
+      if (localX < edgeW && state.currentPage > 0) {
+        startEdgeTimer(-1);
+        return;
+      }
+      if (localX > vpRect.width - edgeW) {
+        const isLast = state.currentPage >= state.pages.length - 1;
+        if (!isLast || state.pages[state.currentPage].length > 1) {
+          startEdgeTimer(1);
+          return;
+        }
+      }
+
+      cancelEdgeTimer();
+
+      const now = performance.now();
+      if (now - dragState.lastReorderAt < 85) return;
+
+      const curLoc = findLocation(dragState.appId);
+      const targetPage = state.currentPage;
+      const countOnTarget = state.pages[targetPage].length;
+
+      if (curLoc && curLoc.page === targetPage) {
+        const slot = getViewportSlotIndex(e.clientX, e.clientY, Math.max(0, countOnTarget - 1));
+        if (slot.index !== curLoc.index && slot.comfortablyInside) {
+          moveApp(dragState.appId, targetPage, slot.index);
+          dragState.lastReorderAt = now;
+          renderPages();
+        }
+      } else {
+        const slot = getViewportSlotIndex(e.clientX, e.clientY, Math.min(countOnTarget, pageCapacity()));
+        moveApp(dragState.appId, targetPage, slot.index);
+        dragState.lastReorderAt = now;
+        renderPages();
+      }
+    });
+
+    function finishDrag(e) {
+      if (!dragState || (e && e.pointerId !== dragState.pointerId)) return;
+      const ds = dragState;
+
+      if (!ds.started) {
+        dragState = null;
+        launchApp(ds.app);
+        return;
+      }
+
+      const pendingEdge = ds.edgeDir;
+      cancelEdgeTimer();
+
+      const loc = findLocation(ds.appId);
+      if (pendingEdge !== 0 && loc && loc.page === state.currentPage) {
+        if (performEdgeFlip(pendingEdge)) {
+          moveApp(ds.appId, state.currentPage);
+        }
+      } else if (!loc || loc.page !== state.currentPage) {
+        moveApp(ds.appId, state.currentPage);
+      }
+
+      renderPages();
+
+      // Spring-settle floating icon directly onto its target placeholder rect
+      const targetPlaceholder = gridViewport.querySelector(`.grid-page[data-page-index="${state.currentPage}"] .app-tile[data-app-id="${ds.appId}"]`);
+      if (targetPlaceholder && ds.floatingEl) {
+        const r = targetPlaceholder.getBoundingClientRect();
+        ds.floatingEl.classList.add("settling");
+        ds.floatingEl.style.left = (r.left + r.width / 2) + "px";
+        ds.floatingEl.style.top = (r.top + r.height / 2) + "px";
+      }
+
+      setTimeout(() => {
+        if (ds.floatingEl) ds.floatingEl.remove();
+        dragState = null;
+        pruneEmptyPages();
+        renderPages();
+        updateEdgeIndicators();
+      }, 185);
+    }
+
+    gridViewport.addEventListener("pointerup", finishDrag);
+    gridViewport.addEventListener("pointercancel", finishDrag);
+
+    // =========================================================================
+    // Horizontal Wheel / Trackpad Swipe Paging
+    // =========================================================================
+    let wheelAccum = 0;
+    let wheelTimer = null;
+    let lastWheelFlip = 0;
+
+    gridViewport.addEventListener("wheel", (e) => {
+      if (state.settingsOpen || state.searchText.trim().length > 0 || state.pages.length <= 1) return;
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.15) return;
+      e.preventDefault();
+
+      // If dragging, allow clean flip
+      if (dragState && dragState.started) {
+        const now = performance.now();
+        if (now - lastWheelFlip > 360 && Math.abs(e.deltaX) > 4) {
+          performEdgeFlip(e.deltaX > 0 ? 1 : -1);
+          lastWheelFlip = now;
+        }
+        return;
+      }
+
+      pagesTrack.classList.add("swiping");
+      let nextAccum = wheelAccum - e.deltaX * 0.9;
+      if ((state.currentPage === 0 && nextAccum > 0) || (state.currentPage >= state.pages.length - 1 && nextAccum < 0)) {
+        nextAccum = wheelAccum - e.deltaX * 0.25;
+      }
+      wheelAccum = nextAccum;
+      updateTrackTransform(wheelAccum);
+
+      clearTimeout(wheelTimer);
+      wheelTimer = setTimeout(() => {
+        const threshold = 75;
+        let target = state.currentPage;
+        if (wheelAccum < -threshold && state.currentPage < state.pages.length - 1) target++;
+        else if (wheelAccum > threshold && state.currentPage > 0) target--;
+        wheelAccum = 0;
+        goToPage(target);
+      }, 120);
+    }, { passive: false });
+
+    // =========================================================================
+    // Right-Click Context Menu
+    // =========================================================================
+    function openContextMenu(x, y, app) {
+      const loc = findLocation(app.id);
+      contextMenu.innerHTML = "";
+      const addItem = (label, fn) => {
+        const btn = document.createElement("button");
+        btn.className = "ctx-item";
+        btn.textContent = label;
+        btn.onclick = () => { closeContextMenu(); fn(); };
+        contextMenu.appendChild(btn);
+      };
+      const addSep = () => {
+        const d = document.createElement("div");
+        d.className = "ctx-sep";
+        contextMenu.appendChild(d);
+      };
+
+      addItem(t("ctxOpen"), () => launchApp(app));
+      addItem(t("ctxHide"), () => {
+        hideApp(app.id);
+        showToast(t("toastHidden", appDisplayName(app)));
+      });
+      addSep();
+      if (loc && loc.page > 0) {
+        addItem(t("ctxMovePrev"), () => { moveApp(app.id, loc.page - 1); goToPage(loc.page - 1); renderPages(); });
+      }
+      if (loc && loc.page < state.pages.length - 1) {
+        addItem(t("ctxMoveNext"), () => { moveApp(app.id, loc.page + 1); goToPage(loc.page + 1); renderPages(); });
+      }
+      addItem(t("ctxMoveNew"), () => {
+        const newIdx = state.pages.length;
+        moveApp(app.id, newIdx, 0);
+        renderPages();
+        goToPage(newIdx);
+      });
+
+      contextMenu.classList.add("open");
+      const mw = 176, mh = 180;
+      contextMenu.style.left = Math.min(x, window.innerWidth - mw - 12) + "px";
+      contextMenu.style.top = Math.min(y, window.innerHeight - mh - 12) + "px";
+    }
+
+    function closeContextMenu() {
+      contextMenu.classList.remove("open");
+    }
+
+    // =========================================================================
+    // Event Wiring & Keyboard Shortcuts
+    // =========================================================================
+    searchInput.addEventListener("input", (e) => {
+      state.searchText = e.target.value;
+      state.selectedSearchIndex = 0;
+      renderPages();
+    });
+
+    searchClearBtn.addEventListener("click", () => {
+      state.searchText = "";
+      searchInput.value = "";
+      renderPages();
+      searchInput.focus();
+    });
+
+    settingsBtn.addEventListener("click", () => {
+      if (state.settingsOpen) {
+        state.settingsOpen = false;
+        renderSettingsSheet();
+      } else {
+        openSettings("apps");
+      }
+    });
+
+    settingsBackdrop.addEventListener("click", (e) => {
+      if (e.target === settingsBackdrop) {
+        state.settingsOpen = false;
+        renderSettingsSheet();
+      }
+    });
+
+    document.getElementById("sheetCloseBtn").addEventListener("click", () => {
+      state.settingsOpen = false;
+      renderSettingsSheet();
+    });
+
+    tabAppsBtn.addEventListener("click", () => {
+      state.settingsTab = "apps";
+      snapshotSettingsOrder();
+      renderSettingsSheet();
+    });
+
+    tabPrefsBtn.addEventListener("click", () => {
+      state.settingsTab = "prefs";
+      renderSettingsSheet();
+    });
+
+    sheetSearchInput.addEventListener("input", (e) => {
+      state.sheetSearchText = e.target.value;
+      renderSettingsSheet();
+    });
+
+    // Click outside floating card to dismiss (like native macOS!)
+    document.getElementById("desktop").addEventListener("mousedown", (e) => {
+      closeContextMenu();
+      if (!state.isOpen) return;
+      if (e.target.closest(".deck-panel") || e.target.closest(".dock") || e.target.closest(".guide-bar") || e.target.closest(".menubar") || e.target.closest(".context-menu")) {
+        return;
+      }
+      togglePanel(false);
+    });
+
+    document.getElementById("reopenBtn").addEventListener("click", () => togglePanel(true));
+
+    // Guide Bar Quick Interactive Chips
+    document.getElementById("chipPinch").addEventListener("click", () => togglePanel(true));
+    document.getElementById("chipDrag").addEventListener("click", () => {
+      openPanel();
+      state.settingsOpen = false;
+      state.searchText = "";
+      searchInput.value = "";
+      renderAll();
+      showToast(t("toastDragTip"));
+    });
+    document.getElementById("chipHide").addEventListener("click", () => openSettings("apps"));
+    document.getElementById("chipSearch").addEventListener("click", () => {
+      openPanel();
+      state.settingsOpen = false;
+      state.searchText = lang === "zh" ? "wx" : "code";
+      searchInput.value = state.searchText;
+      renderAll();
+      searchInput.focus();
+    });
+    document.getElementById("chipDensity").addEventListener("click", () => {
+      openPanel();
+      state.settingsOpen = false;
+      if (state.columns === 6) setGridDensity(7, 4);
+      else if (state.columns === 7) setGridDensity(8, 5);
+      else setGridDensity(6, 4);
+    });
+
+    document.getElementById("langToggleBtn").addEventListener("click", () => {
+      lang = lang === "zh" ? "en" : "zh";
+      renderAll();
+    });
+
+    window.addEventListener("keydown", (e) => {
+      // Option + Space or Cmd/Ctrl + K toggles LaunchDeck
+      if ((e.altKey && e.code === "Space") || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")) {
+        e.preventDefault();
+        togglePanel(true);
+        return;
+      }
+
+      if (!state.isOpen) return;
+
+      if (e.key === "Escape") {
+        if (contextMenu.classList.contains("open")) { closeContextMenu(); return; }
+        if (state.settingsOpen) { state.settingsOpen = false; renderSettingsSheet(); return; }
+        if (state.searchText.length > 0) { state.searchText = ""; searchInput.value = ""; renderPages(); return; }
+        togglePanel(false);
+        return;
+      }
+
+      if (state.settingsOpen) return;
+
+      if (e.key === "ArrowLeft" && (dragState?.started || document.activeElement !== searchInput)) {
+        e.preventDefault();
+        performEdgeFlip(-1);
+        return;
+      }
+      if (e.key === "ArrowRight" && (dragState?.started || document.activeElement !== searchInput)) {
+        e.preventDefault();
+        if (dragState?.started) performEdgeFlip(1);
+        else goToPage(state.currentPage + 1);
+        return;
+      }
+      if (e.key === "Enter" && state.searchText.trim().length > 0) {
+        const firstTile = searchGrid.querySelector(".app-tile.highlighted") || searchGrid.querySelector(".app-tile");
+        if (firstTile) {
+          const app = APPS_BY_ID[firstTile.dataset.appId];
+          if (app) launchApp(app);
+        }
+      }
+    });
+
+    window.addEventListener("resize", () => renderPages());
+
+    // Live macOS clock
+    function updateClock() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, "0");
+      const mm = String(now.getMinutes()).padStart(2, "0");
+      document.getElementById("clockText").textContent = `${hh}:${mm}`;
+    }
+    updateClock();
+    setInterval(updateClock, 15000);
+
+    // Boot!
+    renderAll();
+  </script>
+</body>
+</html>

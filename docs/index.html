@@ -138,67 +138,6 @@
       opacity: 0.94;
     }
 
-    /* =========================================================================
-       Discreet Floating Showcase Pill (Bottom-Right — separate from macOS UI)
-       ========================================================================= */
-    .showcase-hud {
-      position: fixed;
-      right: 18px;
-      bottom: 18px;
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      padding: 5px 6px;
-      border-radius: 13px;
-      background: rgba(16, 20, 32, 0.56);
-      backdrop-filter: blur(28px) saturate(160%);
-      -webkit-backdrop-filter: blur(28px) saturate(160%);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
-      z-index: 60;
-    }
-
-    .hud-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      height: 28px;
-      padding: 0 10px;
-      border-radius: 8px;
-      border: none;
-      background: transparent;
-      color: rgba(255, 255, 255, 0.88);
-      font-family: inherit;
-      font-size: 12px;
-      font-weight: 500;
-      text-decoration: none;
-      cursor: pointer;
-      transition: background 0.14s ease, color 0.14s ease;
-    }
-
-    .hud-btn:hover {
-      background: rgba(255, 255, 255, 0.14);
-      color: #fff;
-    }
-
-    .hud-btn.primary {
-      background: var(--accent);
-      color: #fff;
-      font-weight: 600;
-      padding: 0 12px;
-    }
-
-    .hud-btn.primary:hover {
-      background: #1a88ff;
-    }
-
-    .hud-sep {
-      width: 1px;
-      height: 15px;
-      background: rgba(255, 255, 255, 0.16);
-      margin: 0 2px;
-    }
-
     /* Subtle reopen hint when dismissed */
     .dismissed-pill {
       position: fixed;
@@ -1130,7 +1069,6 @@
       .brand, .header-actions { min-width: auto; }
       .brand-name, .menubar-menu { display: none; }
       .vis-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      .showcase-hud { right: 10px; bottom: 82px; }
     }
   </style>
 </head>
@@ -1186,24 +1124,6 @@
         <span id="clockText" style="font-variant-numeric: tabular-nums;">12月24日 周四 22:38</span>
       </div>
     </header>
-
-    <!-- Discreet Floating Showcase Controls (Bottom-Right) -->
-    <aside class="showcase-hud" aria-label="Demo controls">
-      <button class="hud-btn" id="pinchSimBtn">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-          <polyline points="4 14 10 14 10 20"></polyline>
-          <polyline points="20 10 14 10 14 4"></polyline>
-          <line x1="14" y1="10" x2="21" y2="3"></line>
-          <line x1="3" y1="21" x2="10" y2="14"></line>
-        </svg>
-        <span data-i18n="pinchSimBtn">模拟四指捏合</span>
-      </button>
-      <div class="hud-sep"></div>
-      <button class="hud-btn" id="langToggleBtn">EN</button>
-      <div class="hud-sep"></div>
-      <a class="hud-btn" href="https://github.com/jayce-pm/LaunchDeck" target="_blank" rel="noopener">GitHub</a>
-      <a class="hud-btn primary" href="https://github.com/jayce-pm/LaunchDeck/releases/latest" target="_blank" rel="noopener" data-i18n="downloadBtn">下载 macOS 版</a>
-    </aside>
 
     <!-- Reopen Pill when dismissed -->
     <div class="dismissed-pill" id="dismissedPill">
@@ -2396,7 +2316,6 @@
       });
       searchInput.placeholder = t("searchPlaceholder");
       sheetSearchInput.placeholder = t("searchPlaceholder");
-      document.getElementById("langToggleBtn").textContent = lang === "zh" ? "EN" : "中文";
       reconcilePagesDOM(false);
       goToPage(state.currentPage, false, true);
       if (state.searchText.trim()) renderSearchResults();
@@ -2467,18 +2386,12 @@
         e.target.closest(".deck-panel") ||
         e.target.closest(".dock") ||
         e.target.closest(".menubar") ||
-        e.target.closest(".showcase-hud") ||
         e.target.closest(".context-menu")
       ) return;
       togglePanel(false);
     });
 
-    document.getElementById("pinchSimBtn").addEventListener("click", () => togglePanel(true));
     document.getElementById("reopenBtn").addEventListener("click", () => togglePanel(true));
-    document.getElementById("langToggleBtn").addEventListener("click", () => {
-      lang = lang === "zh" ? "en" : "zh";
-      applyI18n();
-    });
 
     window.addEventListener("keydown", (e) => {
       if ((e.altKey && e.code === "Space") || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")) {

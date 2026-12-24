@@ -2,31 +2,50 @@
 
 # LaunchDeck
 
-**把熟悉的经典启动台手感，以更轻盈的原生浮窗带回新版 macOS**
+**新版 macOS（Tahoe / macOS 26+）原生启动台替代品 — 把熟悉的经典 Launchpad 手感以居中浮窗带回来**
 
-*Missing classic macOS Launchpad? LaunchDeck is a lightweight, native SwiftUI + AppKit floating app launcher with free drag-and-drop paging, one-click app hiding, and four-finger trackpad pinch.*
+*Native macOS Launchpad replacement for macOS Tahoe (26+) — custom drag-and-drop pages, one-click app hiding, and four-finger trackpad pinch.*
 
-![macOS](https://img.shields.io/badge/macOS-14.0%2B-000000?logo=apple&logoColor=white)
-![Swift](https://img.shields.io/badge/Swift-6.0-F05138?logo=swift&logoColor=white)
-![License](https://img.shields.io/badge/License-MIT-blue)
+**简体中文** · [English](./README_EN.md)
+
+[![Release](https://img.shields.io/github/v/release/jayce-pm/LaunchDeck?label=Release&color=007AFF)](https://github.com/jayce-pm/LaunchDeck/releases)
+[![Downloads](https://img.shields.io/github/downloads/jayce-pm/LaunchDeck/total?label=Downloads&color=34C759)](https://github.com/jayce-pm/LaunchDeck/releases)
+[![macOS](https://img.shields.io/badge/macOS-14.0%2B%20%7C%20Tahoe%2026%2B-000000?logo=apple&logoColor=white)](https://github.com/jayce-pm/LaunchDeck)
+[![Swift](https://img.shields.io/badge/Swift-6.0%20Native-F05138?logo=swift&logoColor=white)](https://github.com/jayce-pm/LaunchDeck)
+[![License](https://img.shields.io/badge/License-MIT-blue)](./LICENSE)
 
 <br />
 
-<img src="docs/images/preview-main.png" alt="LaunchDeck 主界面预览" width="880" />
+<img src="docs/images/preview-main.png" alt="LaunchDeck macOS 原生居中浮窗启动台替代品主界面：自定义拖拽排序与分页" width="880" />
 
 </div>
 
 ---
 
-## 为什么做 LaunchDeck？——写给习惯旧系统启动台的你
+## 为什么做 LaunchDeck？——写给习惯旧系统启动台的 macOS 用户
 
-升级新版 macOS 后，陪伴大家多年的经典「启动台（Launchpad）」被替换成了新的「应用」面板。对习惯旧系统操作方式的普通用户来说，每天打开软件都会遇到几个特别别扭的痛点：
+升级新版 macOS（Tahoe / macOS 26+）后，陪伴大家多年的经典「启动台（Launchpad）」被替换成了新的「应用」面板。对习惯旧系统操作方式的普通用户来说，每天打开软件都会遇到几个特别别扭的痛点：
 
 - **不能自定义 App 位置，肌肉记忆全废了**：以前第一页放日常高频应用、第二页放工具软件，闭着眼睛都能点到；新版系统把图标顺序锁死，不仅无法自由拖拽排序和分页，更没法在第一页尾部留出空白做清爽分区。
 - **塞满一堆用不着的系统 App，还没法藏起来**：国际象棋、词典、提示、打印中心、各种系统实用工具全混在常用软件中间，找个应用满屏都是干扰。
 - **四指捏合的老习惯回不去了**：习惯了触控板四指一捏弹出应用台、双指一划翻页、按住图标拖着翻页的流畅直觉，新版体验割裂又别扭。
 
-**LaunchDeck** 就是为了解决这些痛点而生的——**100% 原生 Swift + AppKit + SwiftUI 编写**，零 Electron 内存负担，常驻后台秒开，让你重新拿回「怎么排、显示谁、怎么唤起」的完全控制权。
+**LaunchDeck** 就是为了解决这些痛点而生的——**100% 原生 Swift + AppKit + SwiftUI 编写**（安装包仅 ~1.5 MB），零 Electron 内存负担，常驻后台秒开，让你重新拿回「怎么排、显示谁、怎么唤起」的完全控制权。
+
+---
+
+## 与系统自带「应用」面板对比
+
+| 功能体验 | LaunchDeck | 新版 macOS 自带「应用」 | 旧版经典启动台（Launchpad） |
+| :--- | :---: | :---: | :---: |
+| 自由拖拽自定义 App 位置 | ✅ 120fps 跟手浮层拖拽 | ❌ 不支持 | ✅ 支持 |
+| 多页独立排布 & 允许页尾留空 | ✅ 隔页互不干扰 | ❌ 单列表无自定义分页 | ✅ 支持 |
+| 一键隐藏不需要的系统 / 第三方 App | ✅ 5 列网格点选隐藏与恢复 | ❌ 无法隐藏 | ❌ 无法隐藏 |
+| 触控板四指捏合唤起 / 展开关闭 | ✅ 原生多点触控 + 灵敏度可调 | ⚠️ 体验割裂 | ✅ 支持 |
+| 双指 1:1 跟手滑动翻页 | ✅ 支持 | ❌ 仅纵向滚动 | ✅ 支持 |
+| 不遮挡全屏的居中毛玻璃浮窗 | ✅ 自动跟随鼠标所在屏幕 | ✅ 浮窗 | ❌ 全屏遮挡 |
+| 中英文 + 拼音 / 首字母搜索 | ✅ 支持（如 `wx` 搜微信） | ⚠️ 仅系统基础匹配 | ⚠️ 仅基础匹配 |
+| 自动感知新安装 / 卸载 App | ✅ FSEvents 实时监听不乱序 | ✅ 支持 | ⚠️ 偶发乱序 |
 
 ---
 
@@ -42,7 +61,7 @@
 - 首次启动自动预隐藏常见冷门系统工具，开箱即清爽。
 
 <div align="center">
-  <img src="docs/images/preview-settings.png" alt="LaunchDeck 网格化应用显示管理" width="840" />
+  <img src="docs/images/preview-settings.png" alt="LaunchDeck 5列应用网格管理界面：一键隐藏和恢复 macOS 系统及第三方应用" width="840" />
 </div>
 
 ### 3. 延续旧系统直觉的触控板体验
@@ -83,9 +102,9 @@ open dist/LaunchDeck.app
 
 ---
 
-## 推荐配合：关闭系统自带捏合手势（避免重复弹出）
+## 推荐配合：关闭系统自带捏合手势（避免冲突）
 
-如果你习惯用四指捏合唤起 LaunchDeck，建议关闭新版 macOS 自带的捏合打开「应用」手势（可在 **系统设置 → 触控板 → 更多手势** 关闭，或在终端运行以下三行命令立即生效）：
+如果你习惯用四指捏合唤起 LaunchDeck，建议关闭新版 macOS 自带的捏合打开「应用」手势（可在 **系统设置 → 触控板 → 更多手势** 关闭，或在终端运行以下命令立即生效）：
 
 ```bash
 defaults write com.apple.spotlight trackpadAppBrowseEnabled -bool false
@@ -94,6 +113,34 @@ killall Dock Spotlight
 ```
 
 > 如以后想恢复系统默认手势，把上面的 `false` / `0` 改为 `true` / `1` 并重启 `Dock` 和 `Spotlight` 即可。
+
+---
+
+## 常见问题（FAQ）
+
+<details>
+<summary><strong>1. 升级 macOS Tahoe / macOS 26 后原来的启动台没了，LaunchDeck 可以完全替代吗？</strong></summary>
+
+可以。你可以关闭系统自带的捏合打开「应用」手势，开启 LaunchDeck 的**四指捏合唤起**与**开机静默自启**，日常使用体验与经典启动台无缝衔接，并且比全屏启动台更轻盈，还多了自由隐藏无用 App 和拼音搜索能力。
+</details>
+
+<details>
+<summary><strong>2. 首次打开提示「无法验证开发者」或「已损坏」怎么办？</strong></summary>
+
+由于个人开源项目暂未购买 Apple Developer 商业签名证书，下载后可能触发 macOS Gatekeeper 隔离标记。将 `LaunchDeck.app` 放入 `/Applications` 后，在终端运行一次 `xattr -cr /Applications/LaunchDeck.app` 即可正常打开，或自行拉取源码本地执行 `./scripts/build_app.sh` 编译。
+</details>
+
+<details>
+<summary><strong>3. 如何隐藏不想看到的系统自带工具或第三方 App？</strong></summary>
+
+有两种方式：① 点击 LaunchDeck 右上角设置图标，在「应用显示」5 列网格里直接点击任意应用即可隐藏或恢复；② 在主界面右键点击任意应用图标，选择「隐藏此应用」。
+</details>
+
+<details>
+<summary><strong>4. 为什么默认隐藏了顶部菜单栏和程序坞图标？怎么退出软件？</strong></summary>
+
+为了让应用台像系统原生功能一样零存在感常驻，默认隐藏了状态栏与程序坞图标。你可以随时在 LaunchDeck 右上角设置 →「偏好设置」里开启菜单栏/程序坞图标，或者点击底部的「退出 LaunchDeck」按钮。
+</details>
 
 ---
 
@@ -113,7 +160,7 @@ LaunchDeck/
 ├── Package.swift
 ├── Resources/
 │   └── Info.plist
-├── docs/images/                         # README 预览截图
+├── docs/images/                         # README 预览截图与封面图
 ├── scripts/
 │   └── build_app.sh                     # Release 编译、图标生成、.app 打包与签名脚本
 └── Sources/

@@ -1,0 +1,13 @@
+# Swift / Build artifacts
+.build/
+.swiftpm/
+dist/
+*.zip
+*.dmg
+
+# Xcode / macOS
+.DS_Store
+*.xcuserdata
+*.xcworkspace
+*.xcodeproj
+DerivedData/

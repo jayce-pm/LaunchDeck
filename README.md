@@ -61,7 +61,7 @@
 
 ### 方式一：直接下载 Release（推荐）
 
-1. 前往 [Releases](https://github.com/dadadazhou/LaunchDeck/releases) 下载最新的 `LaunchDeck-v1.0.0-arm64.zip`。
+1. 前往 [Releases](https://github.com/jayce-pm/LaunchDeck/releases) 下载最新的 `LaunchDeck-v1.0.0-arm64.zip`。
 2. 解压后将 `LaunchDeck.app` 拖入 `/Applications`（应用程序）文件夹。
 3. 首次打开若 macOS 提示未签名应用，在终端执行一次解除隔离属性后即可正常打开：
    ```bash
@@ -73,7 +73,7 @@
 只需安装 macOS Command Line Tools（无需安装几十 GB 的 Xcode）：
 
 ```bash
-git clone https://github.com/dadadazhou/LaunchDeck.git
+git clone https://github.com/jayce-pm/LaunchDeck.git
 cd LaunchDeck
 ./scripts/build_app.sh
 open dist/LaunchDeck.app

@@ -1,6 +1,7 @@
 import AppKit
 import CMultitouch
 import Foundation
+import QuartzCore
 
 struct MultitouchStatusSnapshot: Sendable {
     let isRunning: Bool
@@ -19,16 +20,18 @@ final class MultitouchManager: @unchecked Sendable {
 
     // Gesture tracking state (protected by lock)
     private var isTracking = false
-    private var settleFrames = 0
-    private var trackedFingerCount = 0
-    private var initialRadius: Float = 0
+    private var frameCount = 0
+    private var peakRadius: Float = 0
+    private var minRadius: Float = .greatestFiniteMagnitude
     private var initialCentroidX: Float = 0
     private var initialCentroidY: Float = 0
     private var hasTriggered = false
     private var gestureInvalidated = false
-    private var lastTriggerTime: Double = 0
+    private var lastTriggerMonotonicTime: Double = 0
     private var isRunning = false
-    private var wakeObserver: NSObjectProtocol?
+    private var observersInstalled = false
+    private var restartWorkItem: DispatchWorkItem?
+    private var appNapActivity: NSObjectProtocol?
 
     private init() {}
 
@@ -65,8 +68,11 @@ final class MultitouchManager: @unchecked Sendable {
     }
 
     func start() {
+        beginPreventAppNapIfNeeded()
+
         lock.lock()
         resetTrackingLocked()
+        lastTriggerMonotonicTime = 0
         lock.unlock()
 
         let startedCount = ld_multitouch_start(multitouchCCallback)
@@ -75,41 +81,81 @@ final class MultitouchManager: @unchecked Sendable {
         isRunning = startedCount > 0
         lock.unlock()
 
-        installWakeObserverIfNeeded()
+        installSystemObserversIfNeeded()
     }
 
     func stop() {
+        restartWorkItem?.cancel()
+        restartWorkItem = nil
         ld_multitouch_stop()
+        endPreventAppNap()
+
         lock.lock()
         isRunning = false
         resetTrackingLocked()
         lock.unlock()
     }
 
-    private func installWakeObserverIfNeeded() {
-        guard wakeObserver == nil else { return }
-        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
-            forName: NSWorkspace.didWakeNotification,
-            object: nil,
-            queue: .main
-        ) { [weak self] _ in
+    private func beginPreventAppNapIfNeeded() {
+        guard appNapActivity == nil else { return }
+        appNapActivity = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical],
+            reason: "Listen for global four-finger trackpad pinch gesture"
+        )
+    }
+
+    private func endPreventAppNap() {
+        if let activity = appNapActivity {
+            ProcessInfo.processInfo.endActivity(activity)
+            appNapActivity = nil
+        }
+    }
+
+    private func installSystemObserversIfNeeded() {
+        guard !observersInstalled else { return }
+        observersInstalled = true
+
+        let scheduleRestart: () -> Void = { [weak self] in
             guard let self else { return }
             self.lock.lock()
             let shouldRestart = self.isEnabled
             self.lock.unlock()
-            if shouldRestart {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                    self.start()
-                }
+            guard shouldRestart else { return }
+
+            self.restartWorkItem?.cancel()
+            let work = DispatchWorkItem { [weak self] in
+                self?.start()
             }
+            self.restartWorkItem = work
+            // Re-attach trackpad callbacks after wake / screen unlock settles
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0, execute: work)
+        }
+
+        let wsCenter = NSWorkspace.shared.notificationCenter
+        wsCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+            scheduleRestart()
+        }
+        wsCenter.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { _ in
+            scheduleRestart()
+        }
+        wsCenter.addObserver(forName: NSWorkspace.sessionDidBecomeActiveNotification, object: nil, queue: .main) { _ in
+            scheduleRestart()
+        }
+
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("com.apple.screenIsUnlocked"),
+            object: nil,
+            queue: .main
+        ) { _ in
+            scheduleRestart()
         }
     }
 
     private func resetTrackingLocked() {
         isTracking = false
-        settleFrames = 0
-        trackedFingerCount = 0
-        initialRadius = 0
+        frameCount = 0
+        peakRadius = 0
+        minRadius = .greatestFiniteMagnitude
         initialCentroidX = 0
         initialCentroidY = 0
         hasTriggered = false
@@ -117,6 +163,8 @@ final class MultitouchManager: @unchecked Sendable {
     }
 
     fileprivate func handleFrame(count: Int32, points: UnsafePointer<LDTouchPoint>?, timestamp: Double) {
+        _ = timestamp // Use monotonic CACurrentMediaTime() instead of HID timestamp which can reset after sleep
+
         guard let points, count > 0 else {
             lock.lock()
             resetTrackingLocked()
@@ -155,7 +203,7 @@ final class MultitouchManager: @unchecked Sendable {
         }
 
         if !matchesFingerCount {
-            if activeCount < 3 {
+            if activeCount <= 2 {
                 resetTrackingLocked()
             }
             lock.unlock()
@@ -180,11 +228,11 @@ final class MultitouchManager: @unchecked Sendable {
         }
         let radius = radiusSum / Float(activeCount)
 
-        if !isTracking || trackedFingerCount != activeCount {
+        if !isTracking {
             isTracking = true
-            trackedFingerCount = activeCount
-            settleFrames = 1
-            initialRadius = radius
+            frameCount = 1
+            peakRadius = radius
+            minRadius = radius
             initialCentroidX = cx
             initialCentroidY = cy
             gestureInvalidated = false
@@ -192,31 +240,36 @@ final class MultitouchManager: @unchecked Sendable {
             return
         }
 
-        // Let finger positions settle for 2 frames so thumb touchdown doesn't skew baseline
-        if settleFrames < 3 {
-            settleFrames += 1
-            initialRadius = (initialRadius + radius) * 0.5
-            initialCentroidX = (initialCentroidX + cx) * 0.5
-            initialCentroidY = (initialCentroidY + cy) * 0.5
+        frameCount += 1
+
+        // Continuously track peak & min spread across 4<->5 finger fluctuations without resetting mid-pinch
+        if radius > peakRadius {
+            peakRadius = radius
+        }
+        if radius < minRadius {
+            minRadius = radius
+        }
+
+        if frameCount < 2 || hasTriggered || gestureInvalidated {
             lock.unlock()
             return
         }
 
-        if hasTriggered || gestureInvalidated {
-            lock.unlock()
-            return
-        }
-
-        // Reject 4-finger swipes where the centroid translates significantly
         let drift = hypotf(cx - initialCentroidX, cy - initialCentroidY)
-        if drift > 0.17 {
+        let shrinkDelta = peakRadius - radius
+        let spreadDelta = radius - minRadius
+
+        // Distinguish real 4-finger swipe (large centroid drift with almost no radius change)
+        // from thumb-anchored pinch (moderate centroid drift accompanied by clear radius shrink)
+        if drift > 0.24 && shrinkDelta < 0.035 && spreadDelta < 0.035 {
             gestureInvalidated = true
             lock.unlock()
             return
         }
 
-        let cooldown: Double = 0.55
-        if timestamp - lastTriggerTime < cooldown {
+        let now = CACurrentMediaTime()
+        let cooldown: Double = 0.50
+        if now - lastTriggerMonotonicTime < cooldown {
             lock.unlock()
             return
         }
@@ -224,12 +277,12 @@ final class MultitouchManager: @unchecked Sendable {
         let pinchInRatio = sensitivity.pinchInRatio
         let minDelta = sensitivity.minRadiusDelta
 
-        // Pinch-in: fingers move noticeably closer toward centroid
-        if initialRadius > 0.08,
-           radius <= initialRadius * pinchInRatio,
-           (initialRadius - radius) >= minDelta {
+        // Pinch-in: fingers move noticeably closer together from their peak spread
+        if peakRadius > 0.075,
+           radius <= peakRadius * pinchInRatio,
+           shrinkDelta >= minDelta {
             hasTriggered = true
-            lastTriggerTime = timestamp
+            lastTriggerMonotonicTime = now
             let callback = onPinchIn
             lock.unlock()
             if let callback {
@@ -240,12 +293,12 @@ final class MultitouchManager: @unchecked Sendable {
             return
         }
 
-        // Pinch-out: fingers spread noticeably outward from centroid
-        if initialRadius > 0.04,
-           radius >= initialRadius * 1.32,
-           (radius - initialRadius) >= minDelta {
+        // Pinch-out: fingers spread noticeably outward from their minimum spread
+        if minRadius > 0.035,
+           radius >= minRadius * 1.32,
+           spreadDelta >= minDelta {
             hasTriggered = true
-            lastTriggerTime = timestamp
+            lastTriggerMonotonicTime = now
             let callback = onPinchOut
             lock.unlock()
             if let callback {

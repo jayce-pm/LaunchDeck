@@ -69,7 +69,7 @@ Starting with **macOS Tahoe (macOS 26)**, Apple replaced the classic **Launchpad
 
 ### Option 1: Download Release (Recommended)
 
-1. Download `LaunchDeck-v1.0.0-arm64.zip` from [Releases](https://github.com/jayce-pm/LaunchDeck/releases).
+1. Download `LaunchDeck-v1.0.1-arm64.zip` from [Releases](https://github.com/jayce-pm/LaunchDeck/releases).
 2. Unzip and move `LaunchDeck.app` into `/Applications`.
 3. Because this open-source build is ad-hoc signed, clear the quarantine attribute once before first launch:
    ```bash
